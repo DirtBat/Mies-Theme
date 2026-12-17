@@ -1,0 +1,34 @@
+<!-- @dsCard group="Controls" height=560 width=900 subtitle="One line, one mark. Vertical or horizontal, read-only or interactive" -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Scale</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:flex;font-family:Futura,Jost,system-ui,sans-serif}
+.lt{--ground:#ecebe7;--tint:#e3e1db;--line:#7a7872;--ink:#151515;--dim:#5e5d59}
+.dk{--ground:#0f0f0f;--tint:#161616;--line:#6b6a66;--ink:#e6e4df;--dim:#9c9a94}
+.th{flex:1;padding:32px 40px;background:var(--ground);color:var(--ink)}
+.panel{background:var(--tint);box-shadow:0 0 0 8px var(--tint);width:360px;margin:8px 0 32px}
+.g{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;grid-auto-rows:56px}
+.h{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.col{grid-column:span 4;grid-row:span 3;display:flex;flex-direction:column;align-items:center;padding:8px 0}
+.vt{position:relative;flex:1;width:64px;margin-top:8px}
+.vt i{position:absolute;left:32px;top:0;bottom:0;width:1px;background:var(--line)}
+.vt .n{position:absolute;left:0;font-size:11px;color:var(--dim)}
+.vt .v{position:absolute;left:30px;width:4px;bottom:0;background:var(--ink)}
+.vt .t{position:absolute;left:42px;margin-top:-6px;border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:10px solid var(--ink)}
+.row{grid-column:span 12;display:flex;flex-direction:column;justify-content:center;padding:0 16px}
+.row.ia{border:1px solid var(--line)}
+.hz{position:relative;height:28px}
+.hz i{position:absolute;left:0;right:0;top:14px;height:1px;background:var(--line)}
+.hz b{position:absolute;top:6px;width:4px;height:16px;background:var(--ink);margin-left:-2px}
+.ends{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+</style></head><body>
+<div class="th lt" id="a"></div><div class="th dk" id="b"></div>
+<script>
+function vt(l,v,t){return '<div class="col"><div class="h">'+l+'</div><div class="vt"><i></i><span class="n" style="top:0">5</span><span class="n" style="bottom:0">0</span><span class="v" style="height:'+v+'%"></span><span class="t" style="bottom:'+t+'%"></span></div></div>';}
+function html(){return '<div class="h">Vertical, read-only, side by side</div><div class="panel"><div class="g">'+vt('Power',30,34)+vt('COP',78,82)+vt('Δ',46,50)+'</div></div>'
++'<div class="h">Horizontal, read-only (delta)</div><div class="panel"><div class="g"><div class="row"><div class="hz"><i></i><b style="left:50%"></b><b style="left:62%;width:5px"></b></div><div class="ends"><span>−0.6</span><span>0</span><span>+0.6</span></div></div></div></div>'
++'<div class="h">Horizontal, interactive (volume)</div><div class="panel"><div class="g"><div class="row ia"><div class="hz"><i></i><b style="left:35%;width:5px"></b></div></div></div></div>';}
+document.getElementById('a').innerHTML=html();document.getElementById('b').innerHTML=html();
+</script></body></html>

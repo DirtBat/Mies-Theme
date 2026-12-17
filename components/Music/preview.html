@@ -1,0 +1,71 @@
+<!-- @dsCard group="Cards" height=900 width=960 subtitle="Music: output set, now playing, transport, volume, favourites" -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Music</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:flex;width:1360px;font-family:Futura,Jost,system-ui,sans-serif}
+.lt{--ground:#ecebe7;--tint:#e3e1db;--line:#7a7872;--ink:#151515;--dim:#5e5d59;--alert:#c8281e;--alert-ink:#fff;--led-green:#4f7a4d;--led-blue:#2f6fa8;--led-orange:#b4601f;--led-red:#a63d32}
+.dk{--ground:#0f0f0f;--tint:#161616;--line:#6b6a66;--ink:#e6e4df;--dim:#9c9a94;--alert:#c93a30;--alert-ink:#fff;--led-green:#7fae7c;--led-blue:#6f9fd1;--led-orange:#d98a4a;--led-red:#d0665a}
+.th{flex:none;width:480px;padding:24px 28px;background:var(--ground);color:var(--ink)}
+.panel{background:var(--tint);box-shadow:0 0 0 8px var(--tint);width:var(--pw,359px);margin:8px 0 16px}
+.g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:56px;gap:8px}
+.c{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px;position:relative;text-align:center}
+.lab{font-size:calc(11px*var(--s,1));line-height:1.27;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lab b{font-weight:500;color:var(--ink)}
+.tx{font-size:calc(18px*var(--s,1));line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hero{font-size:calc(60px*var(--s,1));line-height:1.07;font-weight:300}
+.hero small{font-size:calc(18px*var(--s,1));font-weight:400;margin-left:4px}
+.hd{font-size:calc(18px*var(--s,1));font-weight:700}
+.sec{grid-column:span 12;font-size:calc(18px*var(--s,1));font-weight:500;border-bottom:1px solid var(--ink);display:flex;align-items:flex-end;padding-bottom:6px;height:auto;align-self:end}
+.k{padding:0 4px;border:1px solid var(--line);font:inherit;color:inherit;background:none;cursor:pointer}
+.k .lab{color:var(--ink);font-weight:500}
+.k .lab+.lab{color:var(--dim);font-weight:400}
+.on::before{content:"";position:absolute;top:0;left:50%;margin-left:-20px;width:40px;height:4px;background:var(--led-green)}
+.lb::before{background:var(--led-blue)!important}.lo::before{background:var(--led-orange)!important}.lr::before{background:var(--led-red)!important}
+.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.warn{background:var(--alert);color:var(--alert-ink);border-color:var(--alert)}
+.warn .lab,.warn .lab b,.warn .lab+.lab,.warn .tx{color:var(--alert-ink)}
+.rw{display:flex;justify-content:center;align-items:center}
+.rd{width:56px;height:56px;flex:none;border-radius:50%;padding:0;font-size:calc(18px*var(--s,1))}
+.lft{align-items:flex-start;text-align:left;padding:0 16px}
+.lft.on::before{top:0;bottom:0;left:0;margin:0;width:4px;height:auto}
+.st{position:absolute;right:16px;font-size:calc(18px*var(--s,1))}
+.vt{position:relative;flex:1;width:64px;margin-top:8px}
+.vt i{position:absolute;left:32px;top:0;bottom:0;width:1px;background:var(--line)}
+.vt .n{position:absolute;left:0;font-size:calc(11px*var(--s,1));color:var(--dim)}
+.vt .v{position:absolute;left:30px;width:4px;bottom:0;background:var(--ink)}
+.vt .t{position:absolute;left:42px;margin-top:-6px;border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:10px solid var(--ink)}
+.hz{position:relative;height:28px;width:100%}
+.hz i{position:absolute;left:0;right:0;top:14px;height:1px;background:var(--line)}
+.hz b{position:absolute;top:6px;width:4px;height:16px;background:var(--ink);margin-left:-2px}
+.ends{display:flex;justify-content:space-between;font-size:calc(11px*var(--s,1));color:var(--dim);width:100%}
+.cap{font-size:calc(11px*var(--s,1));letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.art{position:relative;overflow:hidden;background:var(--tint);border:1px solid var(--line);align-self:stretch}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.np{align-items:flex-start;text-align:left}
+.ia{border:1px solid var(--line)}
+.ia .lab{margin-bottom:0}
+.ia .hz{margin-top:2px}
+</style></head><body>
+<div class="th lt" id="a"></div><div class="th dk" id="b"></div>
+<script>
+var COVERS=["data:image/svg+xml;utf8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2084%2084%22%3E%3Crect%20width=%2284%22%20height=%2284%22%20fill=%22%23d9d4c8%22/%3E%3Ccircle%20cx=%2242%22%20cy=%2242%22%20r=%2222%22%20fill=%22%23151515%22/%3E%3C/svg%3E","data:image/svg+xml;utf8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2084%2084%22%3E%3Crect%20width=%2284%22%20height=%2284%22%20fill=%22%238e8c86%22/%3E%3Crect%20x=%2220%22%20y=%2220%22%20width=%2244%22%20height=%2244%22%20fill=%22%23ecebe7%22/%3E%3C/svg%3E","data:image/svg+xml;utf8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2084%2084%22%3E%3Crect%20width=%2284%22%20height=%2284%22%20fill=%22%232b2b2b%22/%3E%3Cpath%20d=%22M16%2068%20L42%2016%20L68%2068Z%22%20fill=%22%23d9d4c8%22/%3E%3C/svg%3E","data:image/svg+xml;utf8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2084%2084%22%3E%3Crect%20width=%2284%22%20height=%2284%22%20fill=%22%23c8c4b8%22/%3E%3Crect%20x=%2214%22%20y=%2238%22%20width=%2256%22%20height=%228%22%20fill=%22%234a4a46%22/%3E%3C/svg%3E"];
+function L(a,b){return '<div class="lab">'+a+(b?' · <b>'+b+'</b>':'')+'</div>';}
+function K(sp,t,cls){return '<button class="c k '+(cls||'')+'" style="grid-column:span '+sp+'"><div class="lab">'+t+'</div></button>';}
+function RD(sp,g,a){return '<div class="rw" style="grid-column:span '+sp+'"><button class="c k rd" aria-label="'+a+'">'+g+'</button></div>';}
+function ART(sp,rows,n,cls){return '<button class="'+(cls||'k')+' art" style="grid-column:span '+sp+';grid-row:span '+rows+'" aria-label="Artwork"><img alt="" src="'+COVERS[n]+'"></button>';}
+function html(){
+ return '<div class="cap">Music at 359 px</div><div class="panel"><div class="g">'
+ +'<div class="sec">Music</div>'
+ +K(4,'Kitchen','on sel')+K(4,'Study','off')+K(4,'Bedroom','off')
+ +ART(4,2,3,'art')
+ +'<div class="c np" style="grid-column:span 8;grid-row:span 2">'+L('Now playing','Kitchen')+'<div class="tx" style="margin:2px 0 4px">So What</div><div class="lab">Miles Davis</div></div>'
+ +RD(4,'⏮','Previous')+RD(4,'⏯','Play or pause')+RD(4,'⏭','Next')
+ +'<div class="sec">Volume</div>'+K(2,'−')+K(2,'20')+K(2,'30')+K(2,'40')+K(2,'50')+K(2,'+')
+ +'<div class="sec">Favourites</div>'
+ +ART(4,2,0)+ART(4,2,1)+ART(4,2,2)
+ +'</div></div>';
+}
+document.getElementById('a').innerHTML=html();document.getElementById('b').innerHTML=html();
+</script></body></html>

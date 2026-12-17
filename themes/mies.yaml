@@ -1,0 +1,117 @@
+# GENERATED from tokens.json by tools/build-theme.py. Do not edit by hand.
+# Copy to /config/themes/mies.yaml, then Developer tools > YAML > Reload themes.
+# Choose 'Mies' or 'Mies Compact' per device (profile) or per view/section with `theme:`.
+Mies:
+  primary-font-family: Futura, 'Futura PT', Jost, 'Century Gothic', 'Helvetica Neue', sans-serif
+  mies-ui-scale: '1'
+  ha-card-background: transparent
+  ha-card-border-width: 0px
+  ha-card-box-shadow: none
+  ha-card-border-radius: 0px
+  ha-section-border-radius: 0px
+  ha-border-radius-sm: 0px
+  ha-border-radius-md: 0px
+  ha-border-radius-lg: 0px
+  ha-border-radius-xl: 0px
+  ha-border-radius-2xl: 0px
+  grid-card-gap: 8px
+  vertical-stack-card-gap: 8px
+  horizontal-stack-card-gap: 8px
+  modes:
+    light:
+      mies-ground: '#ecebe7'
+      mies-tint: '#e3e1db'
+      mies-panel: '#ffffff'
+      mies-line: '#7a7872'
+      mies-ink: '#151515'
+      mies-dim: '#5e5d59'
+      mies-alert: '#c8281e'
+      mies-alert-ink: '#ffffff'
+      mies-led-green: '#4f7a4d'
+      mies-led-blue: '#2f6fa8'
+      mies-led-orange: '#b4601f'
+      mies-led-red: '#a63d32'
+      primary-background-color: '#ecebe7'
+      secondary-background-color: '#e3e1db'
+      card-background-color: '#e3e1db'
+      ha-section-background-color: '#e3e1db'
+      primary-text-color: '#151515'
+      secondary-text-color: '#5e5d59'
+      divider-color: '#7a7872'
+    dark:
+      mies-ground: '#0f0f0f'
+      mies-tint: '#161616'
+      mies-panel: '#202020'
+      mies-line: '#6b6a66'
+      mies-ink: '#e6e4df'
+      mies-dim: '#9c9a94'
+      mies-alert: '#c93a30'
+      mies-alert-ink: '#ffffff'
+      mies-led-green: '#7fae7c'
+      mies-led-blue: '#6f9fd1'
+      mies-led-orange: '#d98a4a'
+      mies-led-red: '#d0665a'
+      primary-background-color: '#0f0f0f'
+      secondary-background-color: '#161616'
+      card-background-color: '#161616'
+      ha-section-background-color: '#161616'
+      primary-text-color: '#e6e4df'
+      secondary-text-color: '#9c9a94'
+      divider-color: '#6b6a66'
+Mies Compact:
+  primary-font-family: Futura, 'Futura PT', Jost, 'Century Gothic', 'Helvetica Neue', sans-serif
+  mies-ui-scale: '0.875'
+  ha-card-background: transparent
+  ha-card-border-width: 0px
+  ha-card-box-shadow: none
+  ha-card-border-radius: 0px
+  ha-section-border-radius: 0px
+  ha-border-radius-sm: 0px
+  ha-border-radius-md: 0px
+  ha-border-radius-lg: 0px
+  ha-border-radius-xl: 0px
+  ha-border-radius-2xl: 0px
+  grid-card-gap: 8px
+  vertical-stack-card-gap: 8px
+  horizontal-stack-card-gap: 8px
+  modes:
+    light:
+      mies-ground: '#ecebe7'
+      mies-tint: '#e3e1db'
+      mies-panel: '#ffffff'
+      mies-line: '#7a7872'
+      mies-ink: '#151515'
+      mies-dim: '#5e5d59'
+      mies-alert: '#c8281e'
+      mies-alert-ink: '#ffffff'
+      mies-led-green: '#4f7a4d'
+      mies-led-blue: '#2f6fa8'
+      mies-led-orange: '#b4601f'
+      mies-led-red: '#a63d32'
+      primary-background-color: '#ecebe7'
+      secondary-background-color: '#e3e1db'
+      card-background-color: '#e3e1db'
+      ha-section-background-color: '#e3e1db'
+      primary-text-color: '#151515'
+      secondary-text-color: '#5e5d59'
+      divider-color: '#7a7872'
+    dark:
+      mies-ground: '#0f0f0f'
+      mies-tint: '#161616'
+      mies-panel: '#202020'
+      mies-line: '#6b6a66'
+      mies-ink: '#e6e4df'
+      mies-dim: '#9c9a94'
+      mies-alert: '#c93a30'
+      mies-alert-ink: '#ffffff'
+      mies-led-green: '#7fae7c'
+      mies-led-blue: '#6f9fd1'
+      mies-led-orange: '#d98a4a'
+      mies-led-red: '#d0665a'
+      primary-background-color: '#0f0f0f'
+      secondary-background-color: '#161616'
+      card-background-color: '#161616'
+      ha-section-background-color: '#161616'
+      primary-text-color: '#e6e4df'
+      secondary-text-color: '#9c9a94'
+      divider-color: '#6b6a66'

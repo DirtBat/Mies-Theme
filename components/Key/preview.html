@@ -1,0 +1,50 @@
+<!-- @dsCard group="Controls" height=700 width=1000 subtitle="Outline = selected · edge LED = on · round keys act only" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Key</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:flex;font-family:var(--font-sans,Futura,Jost,sans-serif)}
+.th{--led-green:#4f7a4d;--led-red:#a63d32;--led-orange:#b4601f;--led-blue:#2f6fa8;flex:1;padding:32px 40px;background:var(--tint,#e3e1db);color:var(--ink,#151515)}
+.h{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim,#5e5d59);margin:0 0 8px;line-height:1.5}
+.r{display:flex;gap:8px;margin-bottom:24px}
+.k{position:relative;width:120px;height:56px;background:transparent;border:var(--hairline,1px) solid var(--line,#7a7872);color:inherit;font:inherit;font-size:.6875rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.k::before{content:"";position:absolute;top:0;left:50%;margin-left:calc(var(--led-length,40px) / -2);width:var(--led-length,40px);height:var(--led-thickness,4px);background:transparent}
+.k.on::before{background:var(--led-green,#4f7a4d)}
+.k.warn::before{background:var(--alert,#c8281e)}
+.k.nl::before{display:none}
+.sel{border-color:var(--ink,#151515);box-shadow:inset 0 0 0 calc(var(--selected,2px) - var(--hairline,1px)) var(--ink,#151515)}
+.rd{width:56px;padding:0;border-radius:var(--round,50%);font-size:1.125rem;font-weight:400;letter-spacing:0}
+.rd::before{display:none}
+.k.lft{justify-content:flex-start;padding:0 16px;width:184px}
+.k.lft::before{top:0;bottom:0;left:0;margin:0;width:var(--led-thickness,4px);height:auto}
+.th[data-theme=dark]{--led-green:#7fae7c;--led-red:#d0665a;--led-orange:#d98a4a;--led-blue:#6f9fd1}
+.k.c-b::before{background:var(--led-blue)}.k.c-o::before{background:var(--led-orange)}.k.c-r::before{background:var(--led-red)}
+</style>
+</head>
+<body>
+<div class="th" data-theme="light" id="l"></div>
+<div class="th" data-theme="dark" id="d"></div>
+<script>
+var stop='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" fill="currentColor"/></svg>';
+function build(el,name){
+ el.innerHTML='<p class="h">'+name+' · edge LED: off, on · warning fill</p>'
+ +'<div class="r"><button class="k">Heating</button><button class="k on">Heating</button><button class="k" style="background:var(--alert,#c8281e);color:var(--alert-ink,#fff);border-color:var(--alert,#c8281e)">Blocked</button></div>'
+ +'<p class="h">Selected within a set</p>'
+ +'<div class="r"><button class="k nl sel">Comfort</button><button class="k nl">Eco</button><button class="k nl">Away</button></div>'
+ +'<p class="h">Left-aligned (lists): LED on the left edge, full height</p><div class="r"><button class="k lft on">Study lamp</button><button class="k lft">Desk strip</button></div>'
+ +'<p class="h">House mode: the LED colour is the state (day, evening, night)</p>'
+ +'<div class="r"><button class="k sel c-b">Day</button><button class="k">Evening</button><button class="k">Night</button></div>'
+ +'<div class="r"><button class="k">Day</button><button class="k sel c-o">Evening</button><button class="k">Night</button></div>'
+ +'<div class="r"><button class="k">Day</button><button class="k">Evening</button><button class="k sel c-r">Night</button></div>'
+ +'<p class="h">Round: action only, no label, LED or state</p>'
+ +'<div class="r"><button class="k rd" aria-label="Minus">−</button><button class="k rd" aria-label="Plus">+</button><button class="k rd" aria-label="Stop">'+stop+'</button></div>';
+}
+build(document.getElementById('l'),'Light');
+build(document.getElementById('d'),'Dark');
+</script>
+</body>
+</html>

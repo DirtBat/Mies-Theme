@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Mies cards harness</title>
+<style>body{margin:0;display:flex;font-family:Futura,Jost,sans-serif}
+.th{width:480px;padding:24px;background:var(--mies-ground)}
+.lt{--mies-ground:#ecebe7;--mies-tint:#e3e1db;--mies-line:#7a7872;--mies-ink:#151515;--mies-dim:#5e5d59;--mies-alert:#c8281e;--mies-led-green:#4f7a4d;--mies-led-blue:#2f6fa8;--mies-led-orange:#b4601f;--mies-led-red:#a63d32}
+.dk{--mies-ground:#0f0f0f;--mies-tint:#161616;--mies-line:#6b6a66;--mies-ink:#e6e4df;--mies-dim:#9c9a94;--mies-alert:#c93a30;--mies-led-green:#7fae7c;--mies-led-blue:#6f9fd1;--mies-led-orange:#d98a4a;--mies-led-red:#d0665a}
+.sec{background:var(--mies-tint);box-shadow:0 0 0 8px var(--mies-tint);width:359px;margin:8px 0}
+.g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:56px;gap:8px}
+.g>*{min-width:0}</style>
+<script src="../dist/mies-cards.js"></script>
+<div class="th lt" id="a"></div><div class="th dk" id="b"></div>
+<script>
+const calls=[];
+const hass={states:{
+ 'person.edward':{state:'home',attributes:{}},'person.sam':{state:'not_home',attributes:{}},
+ 'binary_sensor.perimeter':{state:'off',attributes:{}},'sensor.health':{state:'unavailable',attributes:{}},
+ 'input_select.mode':{state:'Evening',attributes:{options:['Day','Evening','Night']}},
+ 'light.desk_left':{state:'on',attributes:{friendly_name:'Desk light left',brightness:168}},'light.desk_right':{state:'off',attributes:{friendly_name:'Desk light right',brightness:null}},'sensor.temp':{state:'20.4',attributes:{}},'sensor.delta':{state:'-0.3',attributes:{}},'sensor.setp':{state:'21',attributes:{}},
+ 'binary_sensor.study':{state:'on',last_changed:new Date().toISOString(),attributes:{}},'binary_sensor.hall':{state:'off',last_changed:new Date(Date.now()-7200000).toISOString(),attributes:{}},'sensor.batt':{state:'8',attributes:{friendly_name:'Door sensor battery'}},'input_boolean.blocked':{state:'on',attributes:{}},'cover.shutter':{state:'closed',attributes:{}},'media_player.k':{state:'playing',attributes:{volume_level:0.34,media_content_id:'x2'}},'input_select.fav':{state:'a',attributes:{options:['radio|One|x1|','radio|Two|x2|']}}},
+ callService:(d,s,x)=>calls.push([d,s,x]),hassUrl:u=>u};
+function card(tag,cfg,span,rows,host){const e=document.createElement(tag);e.setConfig(cfg);e.hass=hass;e.style.gridColumn='span '+span;if(rows)e.style.gridRow='span '+rows;host.appendChild(e);return e;}
+for(const id of['a','b']){const root=document.getElementById(id),s=document.createElement('div');s.className='sec';const g=document.createElement('div');g.className='g';s.appendChild(g);root.appendChild(s);
+ card('mies-title',{text:'House mode'},12,1,g);
+ for(const o of['Day','Evening','Night'])card('mies-key',{label:o,entity:'input_select.mode',selected_when:o,tap_action:{action:'perform-action',perform_action:'input_select.select_option',target:{entity_id:'input_select.mode'},data:{option:o}}},4,1,g);
+ card('mies-reading',{label:'Edward',entity:'person.edward',map:'home=Home, not_home=Away'},4,1,g);
+ card('mies-reading',{label:'Sam',entity:'person.sam',map:'home=Home, not_home=Away'},4,1,g);
+ card('mies-reading',{label:'Health',entity:'sensor.health',map:'unavailable=Offline',warn_when:'unavailable'},4,1,g);
+ card('mies-reading',{label:'Study',entity:'binary_sensor.study',map:'on=now, off=2 h',align:'left'},6,1,g);
+ card('mies-reading',{label:'Living',text:'15 min',align:'left'},6,1,g);
+ card('mies-reading',{label:'Outdoor',entity:'sensor.temp',unit:'°C',size:'hero'},12,2,g);
+ card('mies-key',{label:'Heating',entity:'binary_sensor.study',tap_action:{action:'toggle'}},4,1,g);
+ card('mies-key',{label:'Comfort',text:'21 °C'},4,1,g);
+ card('mies-key',{label:'Blocked',entity:'sensor.health',warn_when:'unavailable'},4,1,g);
+ for(const[g1,l]of[['−','Minus'],['+','Plus']])card('mies-round',{text:g1},2,1,g);
+ card('mies-key',{label:'1',text:'1'},2,1,g);card('mies-key',{label:'2'},2,1,g);
+ card('mies-reading',{label:'Hall',entity:'binary_sensor.hall',since:true,align:'left'},6,1,g);card('mies-reading',{label:'Study',entity:'binary_sensor.study',since:true,align:'left'},6,1,g);
+ card('mies-reading',{entity:'sensor.batt',unit:'%',warn_when:'<10'},6,1,g);
+ card('mies-key',{label:'Shutter',entity:'cover.shutter',map:'closed=Open shutter, open=Close shutter',state_entity:'input_boolean.blocked',warn_when:'on',warn_text:'Close manually'},6,1,g);
+ card('mies-key',{label:'Level',text:'Level',state_entity:'sensor.batt',led:'<20=orange'},3,1,g);card('mies-key',{label:'Raw',entity:'cover.shutter'},3,1,g);card('mies-key',{label:'Mapped',entity:'cover.shutter',map:'closed=Shut'},3,1,g);card('mies-key',{icon:'mdi:minus',text:'−'},3,1,g);
+ card('mies-scale',{entity:'media_player.k',attribute:'volume_level',min:0,max:1,orientation:'horizontal'},6,1,g);
+ card('mies-reading',{entity:'light.desk_left',attribute:'brightness',unit:'%',decimals:2,align:'left'},6,1,g);card('mies-reading',{entity:'light.desk_right',attribute:'brightness',align:'left',map:'off=Off'},6,1,g);
+ card('mies-reading',{entity:'media_player.k',attribute:'volume_level',label:'Volume',icon:'mdi:volume-high'},6,1,g);card('mies-reading',{entity:'sensor.health',unit:'%'},6,1,g);
+ card('mies-scale',{entity:'sensor.temp',setpoint:'sensor.setp',step:1,min:15,max:27,label:'20.4'},2,3,g);
+ card('mies-scale',{entity:'sensor.temp',setpoint:'sensor.setp',step:1,min:15,max:27,orientation:'horizontal'},6,1,g);
+}
+</script>

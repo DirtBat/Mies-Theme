@@ -1,0 +1,54 @@
+<!-- @dsCard height=240 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cover</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:var(--ground,#ecebe7)}
+svg{display:block;width:960px;height:240px}
+.ink{fill:var(--ink,#151515)}
+.dim{fill:var(--dim,#5e5d59)}
+.line{fill:var(--line,#7a7872)}
+.o{fill:none;stroke:var(--ink,#151515);stroke-width:1}
+.al{fill:var(--alert,#c8281e)}
+.name{fill:var(--ink,#151515);font-family:var(--font-sans,Futura,Jost,sans-serif);font-size:56px;font-weight:300}
+.tag{fill:var(--dim,#5e5d59);font-family:var(--font-sans,Futura,Jost,sans-serif);font-size:14px}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 960 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dashboard design language">
+<!-- Derivation. Blocks: ink 7x3 cells, dim 4x2, line 2x2 on a 24px column, 8px gap grid (the panel unit). Arrangement: top band, flush modular, unequal widths, ink bleeding off the top-left. Pattern row: geometric modular tiles cut by the radius tokens: hairline tiles merged two to four wide plus a few round keys, because the system is a grid of keys. Steps: gap 8, column 24, row 24; radii square and round; one red LED as the only alert. -->
+<rect class="ink" x="4" y="0" width="216" height="88"/>
+<rect class="dim" x="228" y="32" width="120" height="56"/>
+<rect class="line" x="356" y="0" width="56" height="56"/>
+<rect class="o" x="228.5" y="0.5" width="55" height="23"/>
+<rect class="o" x="292.5" y="0.5" width="55" height="23"/>
+<rect class="o" x="452.5" y="0.5" width="55" height="23"/>
+<circle class="o" cx="528" cy="12" r="12"/>
+<rect class="o" x="548.5" y="0.5" width="87" height="23"/>
+<rect class="o" x="644.5" y="0.5" width="55" height="23"/>
+<rect class="o" x="708.5" y="0.5" width="23" height="23"/>
+<rect class="o" x="740.5" y="0.5" width="119" height="23"/>
+<circle class="o" cx="880" cy="12" r="12"/>
+<rect class="o" x="900.5" y="0.5" width="55" height="23"/>
+<rect class="o" x="420.5" y="32.5" width="23" height="23"/>
+<rect class="o" x="452.5" y="32.5" width="87" height="23"/>
+<rect class="o" x="548.5" y="32.5" width="55" height="23"/>
+<circle class="o" cx="624" cy="44" r="12"/>
+<rect class="o" x="644.5" y="32.5" width="55" height="23"/>
+<rect class="o" x="708.5" y="32.5" width="23" height="23"/>
+<rect class="o" x="740.5" y="32.5" width="87" height="23"/>
+<rect class="o" x="836.5" y="32.5" width="87" height="23"/>
+<rect class="o" x="932.5" y="32.5" width="23" height="23"/>
+<rect class="o" x="356.5" y="64.5" width="87" height="23"/>
+<rect class="o" x="484.5" y="64.5" width="55" height="23"/>
+<circle class="o" cx="592" cy="76" r="12"/>
+<rect class="o" x="804.5" y="64.5" width="87" height="23"/>
+<circle class="al" cx="944" cy="76" r="12"/>
+<text class="name" x="40" y="176">Dashboard design language</text>
+<text class="tag" x="40" y="212">Mies restraint on a Rams panel.</text>
+</svg>
+</body>
+</html>

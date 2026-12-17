@@ -1,0 +1,520 @@
+/* Mies cards v0.4.0: small cards for Home Assistant sections views.
+ * mies-reading  information: label over text, LED when on, no border
+ * mies-key      action: the same, with a 1px line and a tap action
+ * mies-round    action: a 56 px round key, icon or short text, filled by state
+ * mies-scale    read-only 1px scale with a marker and an optional target
+ * mies-playing  the cover of whatever Music Assistant plays, with a caption
+ * mies-shelf    favourites from Music Assistant as paged cover tiles
+ * mies-keypad   code entry for an alarm panel: display and 12 keys
+ * mies-title    section title with a 1px rule
+ * mies-list     rows: low batteries, or a list a sensor keeps (offline devices)
+ * mies-panel    a white panel with a title that holds other cards
+ * Colours, type scale and spacing come from the Mies theme (CSS variables).
+ * Every option has a field in the visual card editor. No templates, no build step. */
+
+const VERSION = '0.4.0';
+// Attributes that HA stores as a raw range; the card shows them as a percentage.
+const ATTR_PCT = { brightness: 255, volume_level: 1 };
+const LED_NAMES = ['green', 'blue', 'orange', 'red'];
+const DEFAULT_ON = 'on,home,playing,armed_home,armed_away,armed_night,armed_vacation,armed_custom_bypass';
+
+const CSS = `
+:host{display:block;position:relative;height:100%;--k-ground:var(--mies-ground,#ecebe7);--k-panel:var(--mies-panel,#fff);--k-tint:var(--mies-tint,#e3e1db);--k-line:var(--mies-line,#7a7872);--k-ink:var(--mies-ink,#151515);--k-dim:var(--mies-dim,#5e5d59);--k-alert:var(--mies-alert,#c8281e);--k-alert-ink:var(--mies-alert-ink,#fff);--s:var(--mies-ui-scale,1)}
+*{box-sizing:border-box}
+.p{position:relative;width:100%;height:100%;min-height:56px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px;text-align:center;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif);background:transparent;border:0;overflow:hidden;font-size:calc(18px*var(--s))}
+.p.left{align-items:flex-start;text-align:left;padding:0 16px}
+.p.key{border:1px solid var(--k-line);cursor:pointer;font:inherit;font-size:calc(18px*var(--s));color:var(--k-ink)}
+.p.key.sel{border-color:var(--k-ink);box-shadow:inset 0 0 0 1px var(--k-ink)}
+.p.warn{background:var(--k-alert);border-color:var(--k-alert);color:var(--k-alert-ink)}
+.lab{font-size:calc(11px*var(--s));line-height:1.27;letter-spacing:.16em;text-transform:uppercase;color:var(--k-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.key .lab{color:var(--k-ink);font-weight:500}
+.tx{line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hero{font-size:calc(60px*var(--s));line-height:1.07;font-weight:300}.hero small{font-size:calc(18px*var(--s));font-weight:400;margin-left:4px}
+.warn .lab,.warn .tx{color:var(--k-alert-ink)}
+.led{position:absolute;top:0;left:50%;margin-left:-20px;width:40px;height:4px}
+.left .led{top:0;bottom:0;left:0;margin:0;width:4px;height:auto}
+.c-green{background:var(--mies-led-green,#4f7a4d)}.c-blue{background:var(--mies-led-blue,#2f6fa8)}.c-orange{background:var(--mies-led-orange,#b4601f)}.c-red{background:var(--mies-led-red,#a63d32)}
+.art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ttl{height:100%;display:flex;align-items:flex-end;gap:12px;padding-bottom:6px;box-sizing:border-box;font-size:calc(18px*var(--s));font-weight:500;line-height:1.1;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif)}
+.ttl.hero{font-size:calc(60px*var(--s));font-weight:300}
+.ttl.under{border-bottom:1px solid var(--k-ink)}
+.ttl.left{justify-content:flex-start}.ttl.center{justify-content:center}.ttl.right{justify-content:flex-end}
+.ttl .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ttl .ln{flex:1;min-width:12px;height:1px;background:var(--k-ink);margin-bottom:calc(.55em - .5px)}
+.r{position:relative;width:100%;height:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:0;margin:0;background:transparent;border:0;cursor:pointer;font:inherit;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif)}
+.r.solo{justify-content:center}.r.left{flex-direction:row-reverse}
+.r .side{min-width:0;flex:1;text-align:left}.r.left .side{text-align:right}
+.disc{flex:none;width:56px;height:56px;border-radius:50%;border:1px solid var(--k-line);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:calc(18px*var(--s));--mdc-icon-size:24px}
+.disc.on{border-color:transparent;color:var(--k-ground)}
+.r.warn .disc{background:var(--k-alert);border-color:var(--k-alert);color:var(--k-alert-ink)}
+.r.warn .side .lab{color:var(--k-dim)}.r.warn .side .tx{color:var(--k-ink)}
+.sh{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px}.tile{height:auto;aspect-ratio:1/1;padding:0}
+.pg{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:8px}.pg .disc{background:transparent;color:var(--k-ink);cursor:pointer;font:inherit;font-size:24px;padding:0}
+.cap{padding-top:8px;min-width:0;color:var(--k-ink)}.cap .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(5,minmax(56px,1fr));gap:8px;height:100%}
+.dsp{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;color:var(--k-ink)}.dsp .tx{letter-spacing:.2em}
+.dsp.warn{background:var(--k-alert);color:var(--k-alert-ink)}.dsp.warn .lab{color:var(--k-alert-ink)}
+.kp .key .tx{font-size:calc(22px*var(--s))}
+.pn{background:var(--k-panel);padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
+.pn .ttl{height:56px;flex:none}
+.pn .body{display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
+.pn .c{min-width:0;display:block}.pn .c>*{display:block;height:100%}
+.pn .none{min-height:56px;display:flex;align-items:center;justify-content:center}
+.ls{display:flex;flex-direction:column;gap:4px;font-family:var(--primary-font-family,Futura,Jost,sans-serif);color:var(--k-ink)}
+.li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 16px;font-size:calc(18px*var(--s));text-align:left;background:transparent;border:0;font-family:inherit;color:inherit;width:100%}
+button.li{cursor:pointer}.li .a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .b{flex:none;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}.li .v{flex:none}
+.li.warn{background:var(--k-alert);color:var(--k-alert-ink)}.li.warn .b{color:var(--k-alert-ink)}
+.li.more{min-height:24px;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}
+.li.none{justify-content:center;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}
+.sc{position:relative;height:100%;min-height:56px;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif)}
+.sc i{position:absolute;background:var(--k-line)}.sc u{position:absolute;background:var(--k-dim)}.sc b,.sc s{position:absolute;background:var(--k-ink)}
+.sc em{position:absolute;width:0;height:0;border:5px solid transparent}
+.sc .n{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.16em;color:var(--k-dim);font-style:normal}
+.sc .t{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);white-space:nowrap}
+.sc.h i{left:6px;right:6px;top:50%;height:1px}.sc.h u{top:calc(50% - 3px);width:1px;height:8px}.sc.h b{top:calc(50% - 4.5px);width:3px;height:10px;margin-left:-1px}.sc.h s{top:calc(50% - 1px);height:3px}
+.sc.h em{top:calc(50% - 15px);border-top:9px solid var(--k-ink);border-bottom:0;margin-left:-5px}
+.sc.h .t{top:calc(50% + 10px);transform:translateX(-50%)}.sc.h .t.lo{transform:none}.sc.h .t.hi{transform:translateX(-100%)}
+.sc.h .n{left:0;top:0}
+.sc.v i{left:50%;top:6px;bottom:6px;width:1px}.sc.v u{left:calc(50% - 3px);height:1px;width:8px}.sc.v b{left:calc(50% - 4.5px);height:3px;width:10px;margin-bottom:-1px}.sc.v s{left:calc(50% - 1px);width:3px}
+.sc.v em{left:calc(50% + 8px);border-right:9px solid var(--k-ink);border-left:0;margin-bottom:-5px}
+.sc.v .t{right:calc(50% + 10px);transform:translateY(50%)}
+.sc.v .n{left:calc(50% + 24px);top:0}
+`;
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const list = s => String(s ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+const pairs = s => { const m = []; String(s ?? '').split(',').forEach(p => { const i = p.indexOf('='); if (i > 0) m.push([p.slice(0, i).trim().toLowerCase(), p.slice(i + 1).trim()]); }); return m; };
+const sv = (h, id, attr) => { const e = h && id && h.states[id]; return e ? (attr ? e.attributes[attr] : e.state) : undefined; };
+// One token matches a state: exact, prefix* wildcard, or a number test (>20, <10).
+const hit = (t, state) => { const s = String(state ?? '').toLowerCase(), n = parseFloat(s);
+  if (t === '*') return true; if (t.endsWith('*')) return s.startsWith(t.slice(0, -1));
+  if ((t[0] === '>' || t[0] === '<') && !isNaN(n) && !isNaN(parseFloat(t.slice(1)))) return t[0] === '>' ? n > parseFloat(t.slice(1)) : n < parseFloat(t.slice(1));
+  return t === s; };
+const inList = (str, state) => state !== undefined && list(str).some(t => hit(t, state));
+const lookup = (str, state) => { if (state === undefined) return undefined; const m = pairs(str).find(([k]) => hit(k, state)); return m ? m[1] : undefined; };
+const since = e => { if (!e) return ''; if (e.state === 'on') return 'now'; const m = Math.floor((Date.now() - new Date(e.last_changed).getTime()) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' d'; };
+
+const LABELS = { entity: 'Entity', attribute: 'Attribute (empty = state)', label: 'Label (small, above)', text: 'Text (empty = entity state)', map: 'Rename states', unit: 'Unit', decimals: 'Decimals',
+  size: 'Text size', align: 'Alignment', variant: 'Shape', led: 'LED colour', colour: 'Colour per state', position: 'Label position', warn_when: 'Warning (red fill) when state is', selected_when: 'Selected (outline) when state is',
+  icon: 'Icon', tap_action: 'Tap action', labels: 'Rename options', min: 'Minimum', max: 'Maximum', target: 'Target entity', orientation: 'Orientation', state_entity: 'State entity (LED, warning, outline)', since: 'Show time since last change', warn_text: 'Text while warning', kind: 'Kind', index: 'Position (0 = first)', players: 'Players', script: 'Script' };
+const HELP = { map: 'on=Open, off=Closed', led: 'One colour for on, home, playing and armed, or per state: open=orange, day=blue. Numbers: <20=orange',
+  warn_when: 'Comma list, e.g. unavailable, triggered', labels: 'Day=Morning, Night=Late', selected_when: 'Comma list, e.g. on. Numbers: >20 or <10', state_entity: 'Empty = the entity above. Use another entity to drive LED and warning', players: 'Comma list of media players that mark the tile as playing', script: 'Optional. A script that runs with media_id and media_type. Empty = play straight on a Music Assistant player' };
+const form = (schema, help = {}, labels = {}) => ({ schema, computeLabel: s => labels[s.name] || LABELS[s.name] || s.name, computeHelper: s => help[s.name] ?? HELP[s.name] });
+const T = n => ({ name: n, selector: { text: {} } });
+const E = n => ({ name: n, selector: { entity: {} } });
+const ATTR = { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } };   // dropdown of the chosen entity's attributes
+const SEL = (n, o) => ({ name: n, selector: { select: { mode: 'dropdown', options: o } } });
+const ACT = n => ({ name: n, selector: { ui_action: {} } });
+const OPT = a => a.map(v => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }));
+
+class MiesBase extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: 'open' }); }
+  setConfig(c) { this._c = { ...c }; this._sig = null; this._render(); }
+  set hass(h) { this._h = h; const sig = this._signature(); if (sig !== this._sig) { this._sig = sig; this._render(); } }
+  _ids() { const c = this._c || {}; return [c.entity, c.state_entity, c.target]; }
+  _signature() {
+    const h = this._h, c = this._c || {};
+    return this._ids().map(id => { const e = h && id && h.states[id]; return e ? e.state + '|' + (e.attributes.entity_picture || '') + (c.attribute ? '|' + e.attributes[c.attribute] : '') + (e.attributes.options ? '|' + e.attributes.options.join() : '') : '-'; }).join('#') + (c.since ? '|' + Math.floor(Date.now() / 60000) : '');
+  }
+  getCardSize() { return 1; }
+  _act() {
+    const c = this._c;
+    this._do(c.tap_action || { action: c.entity && this._key ? 'toggle' : 'more-info' }, c.entity);
+  }
+  _do(a, entity) {
+    const h = this._h; if (!a || a.action === 'none') return;
+    const id = a.entity || entity;
+    if (a.action === 'toggle' && id) h.callService('homeassistant', 'toggle', { entity_id: id });
+    else if ((a.action === 'perform-action' || a.action === 'call-service') && (a.perform_action || a.service)) { const [d, s] = (a.perform_action || a.service).split('.'); h.callService(d, s, a.data || a.service_data || {}, a.target || {}); }
+    else if (a.action === 'navigate' && a.navigation_path) { history.pushState(null, '', a.navigation_path); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }
+    else if (a.action === 'url' && a.url_path) window.open(a.url_path, '_blank');
+    else if (a.action === 'more-info' && id) this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: id } }));
+  }
+  _bind(el) { el.onclick = () => this._act(); }
+  // LED colour for a state, or '' for no LED. A map (state=colour) lights only the states it names; a single colour lights the default states (on, home, playing, armed_*).
+  _led(state, spec) {
+    const c = this._c; if (state === undefined) return '';
+    const led = String(spec ?? c.led ?? '').trim().toLowerCase();
+    if (led.includes('=')) { const col = lookup(led, state); return LED_NAMES.includes(String(col).toLowerCase()) ? String(col).toLowerCase() : ''; }
+    return inList(DEFAULT_ON, state) ? (LED_NAMES.includes(led) ? led : 'green') : '';
+  }
+  _style() { return `<style>${CSS}</style>`; }
+}
+
+/* ---------- reading and key ---------- */
+// A reading is information, so it has no outline to select: selected_when is for keys only.
+const stateFields = key => [T('led'), T('warn_when'), T('warn_text'), ...(key ? [T('selected_when')] : []), E('state_entity')];
+class MiesPiece extends MiesBase {
+  static schema(key) {
+    const state = { type: 'expandable', name: '', title: 'State', schema: stateFields(key) }, actions = { type: 'expandable', name: '', title: 'Actions', schema: [ACT('tap_action')] };
+    // A key is an action: it shows a state only through Text or Rename states, and has no number formatting (that is a reading).
+    if (key) return [E('entity'), T('label'), T('text'), T('map'), { name: 'icon', selector: { icon: {} } }, state, actions];
+    return [E('entity'), ATTR, T('label'), T('text'), T('map'),
+      { type: 'grid', name: '', schema: [T('unit'), { name: 'decimals', selector: { number: { min: 0, max: 3, mode: 'box' } } }] },
+      { name: 'since', selector: { boolean: {} } },
+      { type: 'grid', name: '', schema: [SEL('size', OPT(['text', 'hero'])), SEL('align', OPT(['center', 'left']))] },
+      { name: 'icon', selector: { icon: {} } }, state, actions];
+  }
+  static getConfigForm() { return form(MiesPiece.schema(false), { attribute: 'Brightness and volume level show as a percentage', label: 'Empty = the entity name' }); }
+  _render() {
+    const c = this._c, h = this._h; if (!c) return;
+    const ent = h && c.entity && h.states[c.entity], key = this._key;
+    const own = sv(h, c.entity);                                          // the entity's own state
+    const raw = c.attribute ? sv(h, c.entity, c.attribute) : own;
+    let state = raw === undefined || raw === null ? own : String(raw);   // attribute missing or null (a light that is off): show the state
+    let unit = c.unit, dec = c.decimals;
+    if (c.attribute && ATTR_PCT[c.attribute] && raw !== undefined && raw !== null && !isNaN(parseFloat(raw))) {
+      state = String(parseFloat(raw) / ATTR_PCT[c.attribute] * 100);     // brightness 0-255 and volume 0-1 read as a percentage
+      if (!unit) unit = '%';
+      if (dec === undefined || dec === '') dec = 0;
+    }
+    const st = c.state_entity ? sv(h, c.state_entity) : own;              // drives LED, warning, outline
+    let text = c.text;
+    if (text === undefined || text === '') {
+      text = '';
+      if (c.since) text = since(ent);
+      else if (state !== undefined) {
+        const m = lookup(c.map, state), num = !isNaN(parseFloat(state)); text = m ?? (key ? '' : state);   // a key shows a state only when Rename states names it
+        if (m === undefined && num && dec !== undefined && dec !== '') text = parseFloat(state).toFixed(dec);
+        if (m === undefined && num && unit) text += (unit.startsWith('°') ? '' : ' ') + unit;   // a unit only goes after a number
+      }
+    }
+    const warn = inList(c.warn_when, st);
+    if (warn && c.warn_text) text = c.warn_text;
+    const led = warn ? '' : this._led(st);
+    const sel = !warn && inList(c.selected_when, st);
+    const left = c.align === 'left';
+    const label = c.label || (!key && ent ? ent.attributes.friendly_name || '' : '');   // a reading with no label takes the entity name
+    const icon = c.icon ? `<ha-icon icon="${esc(c.icon)}"></ha-icon>` : '';
+    const body = (icon ? `<div class="tx">${icon}</div>` : '')
+      + (label ? `<div class="lab">${esc(label)}</div>` : '') + (text !== '' ? `<div class="tx ${c.size === 'hero' ? 'hero' : ''}">${esc(text)}</div>` : '');
+    this.shadowRoot.innerHTML = `${this._style()}<${key ? 'button' : 'div'} class="p ${key ? 'key' : ''} ${left ? 'left' : ''} ${warn ? 'warn' : ''} ${sel ? 'sel' : ''}">${led ? `<div class="led c-${led}"></div>` : ''}${body}</${key ? 'button' : 'div'}>`;
+    const el = this.shadowRoot.querySelector('.p');
+    if (key || c.tap_action || c.entity) { el.style.cursor = 'pointer'; this._bind(el); }
+  }
+}
+class MiesReading extends MiesPiece {
+  static getStubConfig() { return { label: 'Label', text: 'Value' }; }
+  getGridOptions() { const hero = this._c && this._c.size === 'hero'; return { columns: hero ? 12 : 4, rows: hero ? 2 : 1, min_columns: 2, min_rows: 1 }; }
+}
+class MiesKey extends MiesPiece {
+  get _key() { return true; }
+  static getStubConfig() { return { label: 'Key' }; }
+  static getConfigForm() { return form(MiesPiece.schema(true)); }
+  setConfig(c) { const { attribute, unit, decimals, since, size, align, hold_action, ...rest } = c; super.setConfig(rest); }
+  getGridOptions() { return { columns: 4, rows: 1, min_columns: 2, min_rows: 1 }; }
+}
+
+/* ---------- round key ---------- */
+// A 56 px circle: icon (default: the entity's own) or 1-4 characters, filled with a colour that follows a state.
+// Name and state can sit left or right of the circle; the whole card is the tap target.
+class MiesRound extends MiesBase {
+  get _key() { return true; }
+  static getStubConfig() { return { icon: 'mdi:power' }; }
+  static getConfigForm() {
+    return form([E('entity'), { name: 'icon', selector: { icon: {} } }, T('text'),
+      { type: 'expandable', name: '', title: 'Label', schema: [T('label'), T('map'), SEL('position', OPT(['none', 'left', 'right']))] },
+      { type: 'expandable', name: '', title: 'State', schema: [T('colour'), T('warn_when'), E('state_entity')] },
+      { type: 'expandable', name: '', title: 'Actions', schema: [ACT('tap_action')] }],
+    { icon: 'Empty = the entity icon', colour: 'One colour for on, home, playing and armed, or per state: on=green, off=blue. Colours: green, blue, orange, red', map: 'State shown beside the circle: on=On, off=Off', position: 'None shows only the circle', warn_when: 'Comma list, e.g. unavailable. Fills red' },
+    { text: 'Text (replaces the icon, 1-4 characters)', map: 'Rename states (shown beside the circle)', state_entity: 'State entity (colour and warning follow this)' });
+  }
+  getGridOptions() { const side = this._c && ['left', 'right'].includes(this._c.position); return { columns: side ? 4 : 2, rows: 1, min_columns: 2, min_rows: 1 }; }
+  _render() {
+    const c = this._c, h = this._h; if (!c) return;
+    const ent = h && c.entity && h.states[c.entity], own = sv(h, c.entity);
+    const st = c.state_entity ? sv(h, c.state_entity) : own;
+    const warn = inList(c.warn_when, st), col = warn ? '' : this._led(st, c.colour);
+    const pos = ['left', 'right'].includes(c.position) ? c.position : '';
+    const inner = c.text ? `<span class="tx">${esc(c.text)}</span>` : c.icon ? `<ha-icon icon="${esc(c.icon)}"></ha-icon>` : (ent ? '<ha-state-icon></ha-state-icon>' : '');
+    const m = lookup(c.map, own);
+    const side = pos && (c.label || m !== undefined) ? `<div class="side">${c.label ? `<div class="lab">${esc(c.label)}</div>` : ''}${m !== undefined ? `<div class="tx">${esc(m)}</div>` : ''}</div>` : '';
+    this.shadowRoot.innerHTML = `${this._style()}<button class="r ${pos || 'solo'} ${warn ? 'warn' : ''}"><span class="disc ${col ? 'on c-' + col : ''}">${inner}</span>${side}</button>`;
+    const si = this.shadowRoot.querySelector('ha-state-icon'); if (si) { si.hass = h; si.stateObj = ent; }
+    this._bind(this.shadowRoot.querySelector('.r'));
+  }
+}
+
+/* ---------- keypad ---------- */
+// Code entry for an alarm panel: a display and 12 glyph keys. The typed digits live only in this card (shown as dots, never stored)
+// and are sent as `code` with the arm or disarm service. Confirm arms when disarmed, otherwise disarms.
+class MiesKeypad extends MiesBase {
+  static getStubConfig() { return {}; }
+  static getConfigForm() {
+    return form([{ name: 'entity', selector: { entity: { domain: 'alarm_control_panel' } } }, T('label'), T('map'), SEL('arm', OPT(['away', 'home', 'night'])), T('warn_when')],
+    { map: 'armed_away=Away, disarmed=Off', arm: 'What Confirm arms when disarmed', warn_when: 'Default: triggered, pending' },
+    { entity: 'Alarm entity', arm: 'Arm mode', warn_when: 'Warning (red) when state is' });
+  }
+  getGridOptions() { return { columns: 6, rows: 5, min_columns: 4, min_rows: 5 }; }
+  setConfig(c) { this._c = { ...c }; this._code = ''; this._msg = ''; this._sig = null; this._render(); }
+  _touch() { clearTimeout(this._t); if (this._code) this._t = setTimeout(() => { this._code = ''; this._render(); }, 10000); }
+  _flash(m) { this._msg = m; this._render(); clearTimeout(this._m); this._m = setTimeout(() => { this._msg = ''; this._render(); }, 2000); }
+  _key(k) {
+    const c = this._c, h = this._h; if (!h || !c.entity) return;
+    if (k === 'C') { this._code = ''; }
+    else if (k === 'OK') {
+      const st = sv(h, c.entity), code = this._code, armed = !['disarmed', 'unknown', 'unavailable'].includes(st);
+      if (armed && !code) return this._flash('Enter code');
+      const svc = armed ? 'alarm_disarm' : 'alarm_arm_' + (c.arm || 'away'), data = { entity_id: c.entity }; if (code) data.code = code;
+      this._code = '';
+      Promise.resolve(h.callService('alarm_control_panel', svc, data)).catch(() => this._flash('Wrong code'));
+    } else if (this._code.length < 8) this._code += k;
+    this._touch(); this._render();
+  }
+  _render() {
+    const c = this._c, h = this._h; if (!c || !h) return;
+    const ent = c.entity && h.states[c.entity], st = ent ? ent.state : '';
+    const warn = inList(c.warn_when || 'triggered,pending', st);
+    const nice = x => lookup(c.map, x) ?? (x ? x.charAt(0).toUpperCase() + x.slice(1).replace(/_/g, ' ') : '');
+    const label = c.label || (ent ? ent.attributes.friendly_name || '' : '');
+    const text = this._msg || (this._code ? '\u25cf'.repeat(this._code.length) : nice(st));
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'].map(k => `<button class="p key" data-k="${k}"><div class="tx">${k === 'C' ? '\u00d7' : k === 'OK' ? '\u2713' : k}</div></button>`).join('');
+    this.shadowRoot.innerHTML = `${this._style()}<div class="kp"><div class="dsp ${warn ? 'warn' : ''}">${label ? `<div class="lab">${esc(label)}</div>` : ''}<div class="tx">${esc(text)}</div></div>${keys}</div>`;
+    this.shadowRoot.querySelectorAll('button').forEach(b => b.onclick = () => this._key(b.dataset.k));
+  }
+}
+
+/* ---------- set ---------- */
+/* ---------- scale ---------- */
+class MiesScale extends MiesBase {
+  static getStubConfig() { return { min: 0, max: 100, step: 25 }; }
+  static getConfigForm() {
+    const NUM = n => ({ name: n, selector: { number: { mode: 'box', step: 'any' } } });
+    const AT = f => ({ name: f + '_attribute', selector: { attribute: {} }, context: { filter_entity: f } });
+    return form([E('entity'), ATTR, T('label'),
+      { type: 'expandable', name: '', title: 'Setpoint (triangle)', schema: [E('setpoint'), AT('setpoint'), NUM('setpoint_value')] },
+      { type: 'expandable', name: '', title: 'Reference (thick line starts here)', schema: [E('reference'), AT('reference'), NUM('reference_value')] },
+      { type: 'grid', name: '', schema: [NUM('min'), NUM('max'), NUM('step')] },
+      { name: 'all_labels', selector: { boolean: {} } }, SEL('orientation', OPT(['vertical', 'horizontal']))],
+    { step: 'Ticks at min, max and every step. Empty = ends only', setpoint_value: 'Used when no entity is set', reference_value: 'Used when no entity is set', all_labels: 'Off labels only min and max' },
+    { entity: 'Value entity', attribute: 'Value attribute (empty = state)', setpoint: 'Entity', setpoint_attribute: 'Attribute (empty = state)', setpoint_value: 'Fixed value', reference: 'Entity', reference_attribute: 'Attribute (empty = state)', reference_value: 'Fixed value', step: 'Step', all_labels: 'Label every step' });
+  }
+  getGridOptions() { return this._c && this._c.orientation === 'horizontal' ? { columns: 6, rows: 1, min_columns: 2, min_rows: 1 } : { columns: 2, rows: 3, min_columns: 2, min_rows: 2 }; }
+  _n(id, attr, fixed) { const h = this._h; if (id) { const v = parseFloat(sv(h, id, attr)); return isNaN(v) ? null : v; } const f = parseFloat(fixed); return isNaN(f) ? null : f; }
+  _render() {
+    const c = this._c, h = this._h; if (!c) return;
+    const min = +(c.min ?? 0), max = +(c.max ?? 100), span = max - min || 1, vert = c.orientation !== 'horizontal';
+    const pos = x => x === null ? null : Math.max(0, Math.min(1, (x - min) / span));
+    const v = pos(this._n(c.entity, c.attribute)), sp = pos(this._n(c.setpoint, c.setpoint_attribute, c.setpoint_value)), rf = pos(this._n(c.reference, c.reference_attribute, c.reference_value));
+    const P = p => `calc(6px + (100% - 12px)*${p})`, at = p => vert ? `bottom:${P(p)}` : `left:${P(p)}`;
+    const step = parseFloat(c.step), dec = (String(c.step ?? '').split('.')[1] || '').length;
+    const ticks = [0, 1]; if (step > 0 && span / step <= 200) { ticks.length = 0; for (let i = 0, n = Math.round(span / step); i <= n; i++) ticks.push(Math.min(1, i * step / span)); if (ticks[ticks.length - 1] < 1) ticks.push(1); }
+    const fmt = x => { const r = Math.round(x * 1e6) / 1e6, t = Math.abs(r).toLocaleString(h && h.locale && h.locale.language, { minimumFractionDigits: dec, maximumFractionDigits: dec }); return min < 0 && r !== 0 ? (r > 0 ? '+' : '\u2212') + t : (r === 0 ? '0' : t); };
+    const last = ticks.length - 1;
+    const tk = ticks.map(p => `<u style="${at(p)}"></u>`).join('');
+    const tx = ticks.map((p, i) => (c.all_labels || i === 0 || i === last) ? `<span class="t ${!vert && i === 0 ? 'lo' : !vert && i === last ? 'hi' : ''}" style="${vert ? `bottom:${P(p)}` : `left:${i === 0 ? '0' : i === last ? '100%' : P(p)}`}">${esc(fmt(min + p * span))}</span>` : '').join('');
+    const line = rf !== null && v !== null ? (() => { const lo = Math.min(rf, v), hi = Math.max(rf, v); return vert ? `<s style="bottom:${P(lo)};height:calc((100% - 12px)*${hi - lo})"></s>` : `<s style="left:${P(lo)};width:calc((100% - 12px)*${hi - lo})"></s>`; })() : '';
+    this.shadowRoot.innerHTML = `${this._style()}<div class="sc ${vert ? 'v' : 'h'}"><i></i>${tk}${line}${v === null ? '' : `<b style="${at(v)}"></b>`}${sp === null ? '' : `<em style="${at(sp)}"></em>`}${tx}${c.label ? `<span class="n">${esc(c.label)}</span>` : ''}</div>`;
+  }
+}
+
+/* ---------- music ---------- */
+// Every Music Assistant player is found by its mass_player_type attribute; the active one is playing, then buffering, then paused.
+const maPlayers = (h, sel) => {
+  const list = Array.isArray(sel) ? sel : String(sel || '').split(',').map(x => x.trim()).filter(Boolean);
+  const ids = list.length ? list : Object.keys(h.states).filter(id => id.startsWith('media_player.') && h.states[id].attributes.mass_player_type);
+  return ids.map(id => h.states[id]).filter(Boolean);
+};
+const RANK = { playing: 0, buffering: 1, paused: 2 };
+const activeOf = (h, sel) => maPlayers(h, sel).filter(e => e.state in RANK).sort((a, b) => RANK[a.state] - RANK[b.state])[0];
+// The local proxy picture works from the browser; the remote one can be a device address that refuses it.
+const picOf = e => e.attributes.entity_picture_local || e.attributes.entity_picture || '';
+
+// Cover of whatever Music Assistant plays on any of its players, with an optional title and artist caption.
+class MiesPlaying extends MiesBase {
+  static getStubConfig() { return {}; }
+  static getConfigForm() {
+    return form([{ name: 'players', selector: { entity: { multiple: true, domain: 'media_player' } } },
+      SEL('caption', [{ value: 'none', label: 'None' }, { value: 'title', label: 'Title' }, { value: 'artist', label: 'Title and artist' }]),
+      { name: 'loading', selector: { entity: { domain: 'script' } } },
+      { type: 'expandable', name: '', title: 'Actions', schema: [ACT('tap_action')] }],
+    { players: 'Empty = every Music Assistant player', caption: 'Shown under the cover', loading: 'Shows Loading while this script runs' },
+    { players: 'Players', caption: 'Caption', loading: 'Loading script' });
+  }
+  getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 3 }; }
+  _signature() {
+    const h = this._h, c = this._c || {}; if (!h) return '';
+    const a = activeOf(h, c.players), l = c.loading && h.states[c.loading], t = a && a.attributes;
+    return [a && a.entity_id, a && a.state, t && t.media_title, t && t.media_artist, a && picOf(a), l && l.state].join('|');
+  }
+  _render() {
+    const c = this._c, h = this._h; if (!c || !h) return;
+    const a = activeOf(h, c.players), loading = c.loading && sv(h, c.loading) === 'on', sq = 'style="height:auto;aspect-ratio:1/1"';
+    this._a = a && a.entity_id;
+    let box, cap = '';
+    if (loading || !a) box = `<button class="p key" ${sq}><div class="lab">${loading ? 'Loading' : 'Nothing playing'}</div></button>`;
+    else {
+      const t = a.attributes, pic = picOf(a);
+      box = `<button class="p key" ${sq}>${pic ? `<img class="art" src="${esc(h.hassUrl ? h.hassUrl(pic) : pic)}">` : '<div class="tx"><ha-icon icon="mdi:music"></ha-icon></div>'}</button>`;
+      if (c.caption && c.caption !== 'none' && t.media_title) cap = `<div class="cap"><div class="tx">${esc(t.media_title)}</div>${c.caption === 'artist' && t.media_artist ? `<div class="lab">${esc(t.media_artist)}</div>` : ''}</div>`;
+    }
+    this.shadowRoot.innerHTML = `${this._style()}${box}${cap}`;
+    const el = this.shadowRoot.querySelector('.p'), img = this.shadowRoot.querySelector('img');
+    if (img) img.onerror = () => { const alt = a.attributes.entity_picture; if (alt && img.dataset.t !== '1') { img.dataset.t = '1'; img.src = alt; } };
+    el.onclick = () => this._do(c.tap_action || { action: 'more-info' }, this._a);
+  }
+}
+
+// Favourites of one kind from Music Assistant, newest added first, paged. Tapping a tile plays it: through the script if one is set, else on the chosen player, else on the active (or first) Music Assistant player.
+class MiesShelf extends MiesBase {
+  static getStubConfig() { return { kind: 'album', per_page: 8, columns: 4 }; }
+  static getConfigForm() {
+    const NUM = (n, min, max) => ({ name: n, selector: { number: { mode: 'box', min, max } } });
+    return form([SEL('kind', OPT(['radio', 'album', 'podcast', 'playlist'])), { type: 'grid', name: '', schema: [NUM('per_page', 1, 25), NUM('columns', 2, 6)] },
+      { name: 'player', selector: { entity: { domain: 'media_player' } } }, { name: 'script', selector: { entity: { domain: 'script' } } }, T('config_entry_id')],
+    { per_page: 'Tiles per page, at most 25', player: 'Empty = the active Music Assistant player, else the first one', script: 'Optional. Runs with media_id (the URI) and media_type, instead of playing directly', config_entry_id: 'Empty = looked up automatically (needs admin)' },
+    { kind: 'Show', per_page: 'Tiles per page', columns: 'Tiles per row', player: 'Play on', script: 'Play script (optional)', config_entry_id: 'Music Assistant config entry id' });
+  }
+  getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
+  setConfig(c) { this._c = { ...c }; this._page = 0; this._items = null; this._k = ''; this._render(); this._load(); }
+  set hass(h) { const f = !this._h; this._h = h; const sig = this._signature(); if (sig !== this._sig || f) { this._sig = sig; this._render(); } this._load(); }
+  _signature() { const h = this._h; return h ? maPlayers(h).map(e => e.entity_id + e.state + (e.attributes.media_content_id || '') + (e.attributes.media_album_name || '')).join('#') : ''; }
+  async _load() {
+    const c = this._c, h = this._h; if (!c || !h) return;
+    const per = Math.max(1, Math.min(25, +c.per_page || 8)), k = [c.kind, per, this._page, c.config_entry_id].join('|'); if (k === this._k) return; this._k = k;
+    try {
+      let id = c.config_entry_id;
+      if (!id) { if (!this._entry) { const r = await h.callWS({ type: 'config_entries/get', domain: 'music_assistant' }); this._entry = r && r[0] && r[0].entry_id; } id = this._entry; }
+      if (!id) throw new Error('config entry');
+      const r = await h.callWS({ type: 'call_service', domain: 'music_assistant', service: 'get_library', return_response: true,
+        service_data: { config_entry_id: id, media_type: c.kind || 'album', favorite: true, limit: per + 1, offset: this._page * per, order_by: 'timestamp_added_desc' } });
+      if (k !== this._k) return;
+      const items = (r.response && r.response.items) || []; this._more = items.length > per; this._items = items.slice(0, per); this._err = '';
+    } catch (e) { if (k !== this._k) return; this._items = []; this._more = false; this._err = 'Set the Music Assistant config entry id'; }
+    this._render();
+  }
+  _render() {
+    const c = this._c, h = this._h; if (!c || !h) return;
+    if (!this._items) { this.shadowRoot.innerHTML = this._style(); return; }
+    const cols = Math.max(2, Math.min(6, +c.columns || 4)), kind = c.kind || 'album';
+    const act = maPlayers(h).filter(e => e.state === 'playing' || e.state === 'buffering');
+    const hit = it => act.some(e => { const t = e.attributes; if (t.media_content_id === it.uri) return true; if (it.media_type === 'album') { const ar = (it.artists && it.artists[0] && it.artists[0].name) || ''; return t.media_album_name === it.name && (!ar || t.media_album_artist === ar || t.media_artist === ar); } return false; });
+    const tiles = this._items.map((it, i) => `<button class="p key tile ${hit(it) ? 'sel' : ''}" data-i="${i}" title="${esc(it.name)}">${it.image ? `<img class="art" loading="lazy" src="${esc(it.image)}">` : `<div class="tx">${esc(it.name)}</div>`}</button>`).join('');
+    const pg = this._page > 0 || this._more ? `<div class="pg"><button class="disc" data-d="-1" style="${this._page > 0 ? '' : 'visibility:hidden'}">\u2039</button><span class="lab">${this._page + 1}</span><button class="disc" data-d="1" style="${this._more ? '' : 'visibility:hidden'}">\u203a</button></div>` : '';
+    this.shadowRoot.innerHTML = `${this._style()}${this._err ? `<div class="lab">${esc(this._err)}</div>` : ''}<div class="sh" style="--n:${cols}">${tiles}</div>${pg}`;
+    this.shadowRoot.querySelectorAll('.tile').forEach(b => b.onclick = () => { const it = this._items[+b.dataset.i]; if (c.script) h.callService('script', 'turn_on', { entity_id: c.script, variables: { media_id: it.uri, media_type: kind } }); else { const p = c.player || (activeOf(h) || maPlayers(h)[0] || {}).entity_id; if (p) h.callService('music_assistant', 'play_media', { entity_id: p, media_id: it.uri, media_type: kind }); } });
+    this.shadowRoot.querySelectorAll('.pg .disc').forEach(b => b.onclick = () => { this._page = Math.max(0, this._page + +b.dataset.d); this._load(); });
+  }
+}
+
+/* ---------- title ---------- */
+class MiesTitle extends MiesBase {
+  static getStubConfig() { return { text: 'Title' }; }
+  static getConfigForm() { return form([T('text'), { type: 'grid', name: '', schema: [SEL('size', OPT(['normal', 'hero'])), SEL('align', OPT(['left', 'center', 'right'])), SEL('line', OPT(['none', 'underneath', 'beside']))] }], { size: 'Hero needs two grid rows' }, { size: 'Text size', align: 'Alignment', line: 'Line' }); }
+  getGridOptions() { return { columns: 12, rows: this._c && this._c.size === 'hero' ? 2 : 1, min_columns: 2, min_rows: 1 }; }
+  _render() {
+    const c = this._c; if (!c) return;
+    const al = ['center', 'right'].includes(c.align) ? c.align : 'left', ln = ['none', 'beside'].includes(c.line) ? c.line : 'underneath';
+    const bar = '<span class="ln"></span>';
+    const body = ln === 'beside' ? (al === 'left' ? `<span class="tt">${esc(c.text)}</span>${bar}` : al === 'right' ? `${bar}<span class="tt">${esc(c.text)}</span>` : `${bar}<span class="tt">${esc(c.text)}</span>${bar}`) : `<span class="tt">${esc(c.text)}</span>`;
+    this.shadowRoot.innerHTML = `${this._style()}<div class="ttl ${al} ${c.size === 'hero' ? 'hero' : ''} ${ln === 'underneath' ? 'under' : ''}">${body}</div>`;
+  }
+}
+
+/* ---------- list ---------- */
+// A list of rows. Batteries finds the sensors itself; List in an attribute prints a list that a sensor keeps (name and area).
+class MiesList extends MiesBase {
+  static getStubConfig() { return { source: 'battery' }; }
+  static getConfigForm() {
+    const NUM = n => ({ name: n, selector: { number: { mode: 'box', step: 'any' } } });
+    return form([
+      { name: 'source', selector: { select: { mode: 'dropdown', options: [{ value: 'battery', label: 'Batteries (found by itself)' }, { value: 'attribute', label: 'A list in an attribute' }] } } },
+      { type: 'expandable', name: '', title: 'Batteries', schema: [T('device_class'), NUM('below'), NUM('rows'), T('warn_when'),
+        { name: 'tap', selector: { select: { mode: 'dropdown', options: [{ value: 'more-info', label: 'More info' }, { value: 'toggle', label: 'Toggle' }, { value: 'none', label: 'Nothing' }] } } }] },
+      { type: 'expandable', name: '', title: 'A list in an attribute', schema: [E('entity'), { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } }] },
+      T('empty')],
+    { device_class: 'Default: battery', below: 'Only rows below this number. Empty = all', rows: 'Most rows shown, default 10', warn_when: 'Default: <15', empty: 'Shown when there is nothing to list. Default: All good', attribute: 'A list of names, or of items with name and area' },
+    { source: 'What to list', device_class: 'Device class', below: 'Only below', rows: 'Rows', warn_when: 'Warning (red) when value is', tap: 'Tap on a row', entity: 'Entity', attribute: 'Attribute', empty: 'Text when empty' });
+  }
+  getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
+  _rows() {
+    const c = this._c, h = this._h; if (!c || !h) return [];
+    if (c.source === 'attribute') {
+      const v = c.entity && sv(h, c.entity, c.attribute); const arr = Array.isArray(v) ? v : [];
+      return arr.map(x => typeof x === 'object' && x ? { name: x.name ?? '', side: x.area ?? '' } : { name: String(x), side: '' });
+    }
+    const dc = String(c.device_class || 'battery').trim(), below = parseFloat(c.below);
+    return Object.keys(h.states).filter(id => id.startsWith('sensor.') && h.states[id].attributes.device_class === dc).map(id => ({ id, e: h.states[id], n: parseFloat(h.states[id].state) }))
+      .filter(r => !isNaN(r.n) && (isNaN(below) || r.n < below)).sort((a, b) => a.n - b.n)
+      .map(r => ({ id: r.id, name: r.e.attributes.friendly_name || r.id, value: Math.round(r.n) + (r.e.attributes.unit_of_measurement ? ' ' + r.e.attributes.unit_of_measurement : ''), n: r.n }));
+  }
+  set hass(h) { this._h = h; const sig = JSON.stringify(this._rows()); if (sig !== this._sig) { this._sig = sig; this._render(); } }
+  _render() {
+    const c = this._c; if (!c || !this._h) return;
+    const all = this._rows(), max = Math.max(1, parseInt(c.rows) || 10), shown = all.slice(0, max), warn = c.warn_when === undefined || c.warn_when === '' ? '<15' : c.warn_when, tap = c.tap || 'more-info';
+    const body = shown.length ? shown.map((r, i) => {
+      const w = r.id && r.n !== undefined && inList(warn, String(r.n)), inner = `<span class="a">${esc(r.name)}</span>` + (r.value !== undefined ? `<span class="v">${esc(r.value)}</span>` : r.side ? `<span class="b">${esc(r.side)}</span>` : '');
+      return r.id && tap !== 'none' ? `<button class="li ${w ? 'warn' : ''}" data-i="${i}">${inner}</button>` : `<div class="li ${w ? 'warn' : ''}">${inner}</div>`;
+    }).join('') + (all.length > shown.length ? `<div class="li more">+${all.length - shown.length} more</div>` : '') : `<div class="li none">${esc(c.empty || 'All good')}</div>`;
+    this.shadowRoot.innerHTML = `${this._style()}<div class="ls">${body}</div>`;
+    this.shadowRoot.querySelectorAll('button.li').forEach(b => b.onclick = () => this._do({ action: tap }, shown[+b.dataset.i].id));
+  }
+}
+
+/* ---------- panel ---------- */
+// The panel reuses HA's own stack editor (title and the add / edit / move cards tabs), so every nested card stays editable in the visual editor.
+// That editor is loaded lazily by HA, so the first request for it asks the stack card for its editor.
+let stackEditorReady;
+const loadStackEditor = () => stackEditorReady || (stackEditorReady = (async () => {
+  if (!customElements.get('hui-stack-card-editor')) { const st = customElements.get('hui-vertical-stack-card'); if (st && st.getConfigElement) { try { await st.getConfigElement(); } catch (e) { /* fall through */ } } }
+  await Promise.race([customElements.whenDefined('hui-stack-card-editor'), new Promise(r => setTimeout(r, 3000))]);
+})());
+class MiesPanelEditor extends HTMLElement {
+  setConfig(c) { this._c = { ...c }; this._push(); }
+  set hass(h) { this._hass = h; if (this._ed) this._ed.hass = h; if (this._f) this._f.hass = h; }
+  set lovelace(l) { this._ll = l; if (this._ed) this._ed.lovelace = l; }
+  _emit(c) { this._c = c; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: c }, bubbles: true, composed: true })); }
+  async _push() {
+    await loadStackEditor(); if (!this._c) return;
+    if (!this._f) {
+      const f = this._f = document.createElement('ha-form');
+      f.schema = [{ name: 'widths', selector: { text: {} } }]; f.computeLabel = () => 'Widths (columns per card)'; f.computeHelper = () => 'e.g. 2-3-2-3-2. Repeats. 0 or empty = the card\'s own size';
+      f.addEventListener('value-changed', ev => { ev.stopPropagation(); const w = String((ev.detail.value || {}).widths || '').trim(), c = { ...this._c }; if (w) c.widths = w; else delete c.widths; this._emit(c); });
+      this.appendChild(f);
+    }
+    this._f.hass = this._hass; this._f.data = { widths: this._c.widths || '' };
+    if (!this._ed) {
+      this._ed = document.createElement('hui-stack-card-editor'); this._ed.hass = this._hass; this._ed.lovelace = this._ll;
+      // The inner editor edits a vertical-stack (its labels exist for that type); the panel keeps its own type and every other key.
+      this._ed.addEventListener('config-changed', ev => {
+        ev.stopPropagation(); const { type, cards, title } = ev.detail.config; const c = { ...this._c, cards }; if (title) c.title = title; else delete c.title; this._emit(c);
+      });
+      this.appendChild(this._ed);
+    }
+    this._ed.setConfig({ type: 'vertical-stack', title: this._c.title, cards: this._c.cards || [] });
+  }
+}
+
+class MiesPanel extends MiesBase {
+  static getStubConfig() { return { title: 'Panel', cards: [] }; }
+  static async getConfigElement() { await loadStackEditor(); return document.createElement('mies-panel-editor'); }
+  getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4, min_rows: 2 }; }
+  getCardSize() { return 2; }
+  setConfig(c) { this._c = { ...c, cards: Array.isArray(c.cards) ? c.cards : [] }; this._build(); }
+  set hass(h) { this._h = h; (this._kids || []).forEach(k => { k.hass = h; }); }
+  // Children sit on the same 56 px / 8 px lattice as a section, counted in this panel's columns. Columns: the child's own grid_options, else the panel's widths list (repeats), else the size the child asks for. Rows: the size the child asks for, else its grid_options.
+  async _build() {
+    const c = this._c, token = this._tok = {}; if (!c) return;
+    const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; if (token !== this._tok) return;
+    const n = Math.max(1, Math.min(12, +(c.grid_options && c.grid_options.columns) || 12));
+    this._kids = [];
+    const wl = String(c.widths || '').split(/[\s,\-]+/).filter(x => x !== '').map(Number);
+    const cells = (c.cards || []).map((cfg, i) => {
+      let el; try { el = helpers ? helpers.createCardElement(cfg) : null; } catch (e) { el = null; }
+      if (!el) { el = document.createElement('div'); el.className = 'lab'; el.textContent = 'Card unavailable'; }
+      if (this._h) el.hass = this._h; this._kids.push(el);
+      const g = { ...((el.getGridOptions && el.getGridOptions()) || {}), ...(cfg.grid_options || {}) };
+      const own = cfg.grid_options && typeof cfg.grid_options.columns === 'number', w0 = wl.length ? wl[i % wl.length] : 0;
+      const cols = Math.max(1, Math.min(n, own ? g.columns : w0 > 0 ? w0 : typeof g.columns === 'number' ? g.columns : n)), rows = typeof g.rows === 'number' ? Math.max(1, g.rows) : 1;
+      const w = document.createElement('div'); w.className = 'c'; w.style.cssText = `grid-column:span ${cols};grid-row:span ${rows}`; w.appendChild(el); return w;
+    });
+    this.shadowRoot.innerHTML = this._style() + `<div class="pn">${c.title ? `<div class="ttl under"><span class="tt">${esc(c.title)}</span></div>` : ''}<div class="body" style="--n:${n}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
+    const body = this.shadowRoot.querySelector('.body'); cells.forEach(w => body.appendChild(w));
+  }
+}
+
+const REG = [['mies-reading', MiesReading, 'Mies reading', 'Information: label over text, LED when on'], ['mies-key', MiesKey, 'Mies key', 'Action: a square key'], ['mies-round', MiesRound, 'Mies round key', 'Action: a 56 px round key with an icon or short text'], ['mies-scale', MiesScale, 'Mies scale', 'Read-only scale with marker and target'], ['mies-keypad', MiesKeypad, 'Mies keypad', 'Code entry for an alarm panel'], ['mies-title', MiesTitle, 'Mies title', 'Section title with a rule'], ['mies-list', MiesList, 'Mies list', 'Low batteries, or a list kept in a sensor attribute'], ['mies-panel', MiesPanel, 'Mies panel', 'A panel with a title that holds other cards'], ['mies-playing', MiesPlaying, 'Mies playing', 'The cover of what Music Assistant plays'], ['mies-shelf', MiesShelf, 'Mies shelf', 'Favourites from Music Assistant as cover tiles']];
+if (!customElements.get('mies-panel-editor')) customElements.define('mies-panel-editor', MiesPanelEditor);
+window.customCards = window.customCards || [];
+for (const [tag, cls, name, description] of REG) { if (!customElements.get(tag)) customElements.define(tag, cls); window.customCards.push({ type: tag, name, description, preview: true }); }
+console.info(`%c MIES CARDS %c ${VERSION} `, 'background:#151515;color:#fff', 'background:#e3e1db;color:#151515');

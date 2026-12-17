@@ -1,0 +1,44 @@
+<!-- @dsCard group="Text" height=560 width=1000 subtitle="Clip for lists, grow for advice" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TextSlot</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:48px;display:flex;gap:96px;align-items:flex-start;background:var(--ground,#ecebe7);color:var(--ink,#151515);font-family:var(--font-sans,Futura,Jost,sans-serif)}
+.h{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim,#5e5d59);margin:0 0 24px}
+.panel{width:376px;background:var(--tint,#e3e1db);box-shadow:0 0 0 var(--gap,8px) var(--tint,#e3e1db)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:var(--row,56px);gap:var(--gap,8px)}
+.r{grid-column:span 12;display:flex;align-items:center;justify-content:space-between;gap:var(--pad,16px);padding:0 var(--pad,16px);background:transparent;border:var(--hairline,1px) solid var(--line,#7a7872);min-width:0}
+.m{min-width:0;flex:1}
+.lab{font-size:.6875rem;line-height:1.27;letter-spacing:.16em;text-transform:uppercase;color:var(--dim,#5e5d59);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n{font-size:1.125rem;line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r{position:relative}
+.r.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--led-thickness,4px);background:var(--led-green,#4f7a4d)}
+.s{font-size:1.125rem;line-height:1.22;flex:none}
+.ver{grid-column:span 12;background:transparent;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 var(--pad,16px)}
+.ver .tx{font-size:1.125rem;line-height:1.22}
+</style>
+</head>
+<body>
+<div>
+<p class="h">Clip: entity list, the grid never moves</p>
+<div class="panel"><div class="grid">
+<div class="r on"><div class="m"><div class="lab">Kitchen</div><div class="n">Ceiling lamp</div></div><span class="s">On</span></div>
+<div class="r"><div class="m"><div class="lab">Living room</div><div class="n">Ceiling lamp LTA001, dimmed</div></div><span class="s">Off</span></div>
+<div class="r on"><div class="m"><div class="lab">Study</div><div class="n">Desk strip behind the monitor</div></div><span class="s">On</span></div>
+<div class="r"><div class="m"><div class="lab">Master bedroom</div><div class="n">Wall light left of the bed</div></div><span class="s">Off</span></div>
+</div></div>
+</div>
+<div>
+<p class="h">Grow: advice, whole rows</p>
+<div class="panel"><div class="grid">
+<div class="ver"><span class="tx">Close the shutter before 14:00</span></div>
+<div class="ver" style="grid-row:span 2"><span class="tx">CO₂ is high and it is cold outside: open the window for ten minutes, then close it and the shutter</span></div>
+<div class="ver"><span class="tx">Nothing to do</span></div>
+</div></div>
+</div>
+</body>
+</html>

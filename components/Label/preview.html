@@ -1,0 +1,40 @@
+<!-- @dsCard group="Text" height=520 width=900 subtitle="Context · status on one line, the reading close below" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:32px 40px;background:var(--tint,#e3e1db);color:var(--ink,#151515);font-family:var(--font-sans,Futura,Jost,sans-serif)}
+.g{display:flex;gap:8px;margin-bottom:28px}
+.t{background:var(--tint,#e3e1db);height:56px;padding:0 var(--pad,16px);display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.t.l{align-items:flex-start}
+.lab{font-size:.6875rem;line-height:1.27;letter-spacing:.16em;text-transform:uppercase;color:var(--dim,#5e5d59);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lab b{font-weight:500;color:var(--ink,#151515)}
+.tx{font-size:1.125rem;line-height:1.22}
+.h{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim,#5e5d59);margin:0 0 8px}
+</style>
+</head>
+<body>
+<p class="h">Centred: sun</p>
+<div class="g">
+<div class="t" style="width:184px"><div class="lab">290° · <b>Below horizon</b></div><div class="tx">W</div></div>
+<div class="t" style="width:120px"><div class="lab">290° · <b>Below horizon</b></div><div class="tx">W</div></div>
+<div class="t" style="width:88px"><div class="lab">290° · <b>Below horizon</b></div><div class="tx">W</div></div>
+</div>
+<p class="h">Centred: unit first, qualifier last</p>
+<div class="g">
+<div class="t" style="width:184px"><div class="lab">km/h · <b>Wind NW</b></div><div class="tx">7</div></div>
+<div class="t" style="width:120px"><div class="lab">km/h · <b>Wind NW</b></div><div class="tx">7</div></div>
+<div class="t" style="width:88px"><div class="lab">km/h · <b>Wind NW</b></div><div class="tx">7</div></div>
+</div>
+<p class="h">Left-aligned (lists): the label stays above the text</p>
+<div class="g">
+<div class="t l" style="width:184px"><div class="lab">Kitchen · <b>Neutral</b></div><div class="tx">21.0°</div></div>
+<div class="t l" style="width:120px"><div class="lab">Kitchen · <b>Neutral</b></div><div class="tx">21.0°</div></div>
+<div class="t l" style="width:88px"><div class="lab">Kitchen · <b>Neutral</b></div><div class="tx">21.0°</div></div>
+</div>
+</body>
+</html>
