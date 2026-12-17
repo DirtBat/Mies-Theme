@@ -12,7 +12,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -71,6 +71,7 @@ button.li{cursor:pointer}.li .a{min-width:0;overflow:hidden;text-overflow:ellips
 .sc em{position:absolute;width:0;height:0;border:5px solid transparent}
 .sc .n{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.16em;color:var(--k-dim);font-style:normal}
 .sc .t{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);white-space:nowrap}
+.sc.i{cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:inset 0 0 0 1px var(--k-line)}.sc.i.h{touch-action:pan-y}.sc.i.v{touch-action:pan-x}
 .sc.h i{left:6px;right:6px;top:50%;height:1px}.sc.h u{top:calc(50% - 3px);width:1px;height:8px}.sc.h b{top:calc(50% - 4.5px);width:3px;height:10px;margin-left:-1px}.sc.h s{top:calc(50% - 1px);height:3px}
 .sc.h em{top:calc(50% - 15px);border-top:9px solid var(--k-ink);border-bottom:0;margin-left:-5px}
 .sc.h .t{top:calc(50% + 10px);transform:translateX(-50%)}.sc.h .t.lo{transform:none}.sc.h .t.hi{transform:translateX(-100%)}
@@ -285,26 +286,53 @@ class MiesScale extends MiesBase {
       { type: 'expandable', name: '', title: 'Setpoint (triangle)', schema: [E('setpoint'), AT('setpoint'), NUM('setpoint_value')] },
       { type: 'expandable', name: '', title: 'Reference (thick line starts here)', schema: [E('reference'), AT('reference'), NUM('reference_value')] },
       { type: 'grid', name: '', schema: [NUM('min'), NUM('max'), NUM('step')] },
-      { name: 'all_labels', selector: { boolean: {} } }, SEL('orientation', OPT(['vertical', 'horizontal']))],
-    { step: 'Ticks at min, max and every step. Empty = ends only', setpoint_value: 'Used when no entity is set', reference_value: 'Used when no entity is set', all_labels: 'Off labels only min and max' },
-    { entity: 'Value entity', attribute: 'Value attribute (empty = state)', setpoint: 'Entity', setpoint_attribute: 'Attribute (empty = state)', setpoint_value: 'Fixed value', reference: 'Entity', reference_attribute: 'Attribute (empty = state)', reference_value: 'Fixed value', step: 'Step', all_labels: 'Label every step' });
+      { name: 'all_labels', selector: { boolean: {} } }, { name: 'interactive', selector: { boolean: {} } }, SEL('orientation', OPT(['vertical', 'horizontal']))],
+    { step: 'Ticks at min, max and every step. Empty = ends only', setpoint_value: 'Used when no entity is set', reference_value: 'Used when no entity is set', all_labels: 'Off labels only min and max', interactive: 'Touch or drag the scale to set it. Writes the Setpoint entity, or else the Value entity: number, input number, light brightness, player volume, climate, cover, fan' },
+    { entity: 'Value entity', attribute: 'Value attribute (empty = state)', setpoint: 'Entity', setpoint_attribute: 'Attribute (empty = state)', setpoint_value: 'Fixed value', reference: 'Entity', reference_attribute: 'Attribute (empty = state)', reference_value: 'Fixed value', step: 'Step', all_labels: 'Label every step', interactive: 'Interactive (touch or drag to set)' });
+  }
+  _ids() { const c = this._c || {}; return [c.entity, c.state_entity, c.setpoint, c.reference]; }
+  // What an interactive scale writes: the Setpoint entity if there is one, else the Value entity.
+  _write(x) {
+    const c = this._c, h = this._h, id = c.setpoint || c.entity, at = c.setpoint ? c.setpoint_attribute : c.attribute; if (!id || !h) return;
+    const d = id.split('.')[0], call = (s, data) => h.callService(d, s, { entity_id: id, ...data });
+    if ((d === 'input_number' || d === 'number') && !at) call('set_value', { value: x });
+    else if (d === 'media_player' && (!at || at === 'volume_level')) call('volume_set', { volume_level: x });
+    else if (d === 'light' && (!at || at === 'brightness')) { if (x <= 0) call('turn_off', {}); else call('turn_on', { brightness: Math.round(x) }); }
+    else if (d === 'light' && at === 'color_temp_kelvin') call('turn_on', { color_temp_kelvin: Math.round(x) });
+    else if (d === 'climate' && (!at || at === 'temperature')) call('set_temperature', { temperature: x });
+    else if (d === 'cover' && (!at || at === 'current_position')) call('set_cover_position', { position: Math.round(x) });
+    else if (d === 'fan' && (!at || at === 'percentage')) call('set_percentage', { percentage: Math.round(x) });
+    else console.warn('mies-scale: interactive does not know how to set', id, at || '(state)');
+  }
+  _wire(vert, min, max, span, step, at) {
+    const sc = this.shadowRoot.querySelector('.sc.i'); if (!sc) return;
+    const mk = sc.querySelector(this._c.setpoint ? 'em' : 'b'), nm = sc.querySelector('.n'), base = nm ? nm.textContent : '';
+    const val = ev => { const r = sc.getBoundingClientRect(), p = vert ? 1 - (ev.clientY - r.top - 6) / (r.height - 12) : (ev.clientX - r.left - 6) / (r.width - 12); let x = min + Math.max(0, Math.min(1, p)) * span; const st = step > 0 ? step : span / 100; x = min + Math.round((x - min) / st) * st; return Math.round(Math.min(max, Math.max(min, x)) * 1e6) / 1e6; };
+    const show = x => { const f = (x - min) / span; mk.style[vert ? 'bottom' : 'left'] = `calc(6px + (100% - 12px)*${f})`; if (nm) nm.textContent = `${base}  ${this._fmt(x)}`; };
+    sc.onpointerdown = ev => { this._drag = true; sc.setPointerCapture(ev.pointerId); this._x = val(ev); show(this._x); };
+    sc.onpointermove = ev => { if (this._drag) { this._x = val(ev); show(this._x); } };
+    sc.onpointerup = sc.onpointercancel = ev => { if (!this._drag) return; this._drag = false; this._sig = null; if (ev.type === 'pointerup') this._write(this._x); else { this._render(); } };
   }
   getGridOptions() { return this._c && this._c.orientation === 'horizontal' ? { columns: 6, rows: 1, min_columns: 2, min_rows: 1 } : { columns: 2, rows: 3, min_columns: 2, min_rows: 2 }; }
   _n(id, attr, fixed) { const h = this._h; if (id) { const v = parseFloat(sv(h, id, attr)); return isNaN(v) ? null : v; } const f = parseFloat(fixed); return isNaN(f) ? null : f; }
   _render() {
-    const c = this._c, h = this._h; if (!c) return;
+    const c = this._c, h = this._h; if (!c || this._drag) return;
     const min = +(c.min ?? 0), max = +(c.max ?? 100), span = max - min || 1, vert = c.orientation !== 'horizontal';
     const pos = x => x === null ? null : Math.max(0, Math.min(1, (x - min) / span));
-    const v = pos(this._n(c.entity, c.attribute)), sp = pos(this._n(c.setpoint, c.setpoint_attribute, c.setpoint_value)), rf = pos(this._n(c.reference, c.reference_attribute, c.reference_value));
+    const ia = !!c.interactive; let v = pos(this._n(c.entity, c.attribute)), sp = pos(this._n(c.setpoint, c.setpoint_attribute, c.setpoint_value));
+    if (ia) { if (c.setpoint) { if (sp === null) sp = 0; } else if (v === null) v = 0; }
+    const rf = pos(this._n(c.reference, c.reference_attribute, c.reference_value));
     const P = p => `calc(6px + (100% - 12px)*${p})`, at = p => vert ? `bottom:${P(p)}` : `left:${P(p)}`;
     const step = parseFloat(c.step), dec = (String(c.step ?? '').split('.')[1] || '').length;
     const ticks = [0, 1]; if (step > 0 && span / step <= 200) { ticks.length = 0; for (let i = 0, n = Math.round(span / step); i <= n; i++) ticks.push(Math.min(1, i * step / span)); if (ticks[ticks.length - 1] < 1) ticks.push(1); }
     const fmt = x => { const r = Math.round(x * 1e6) / 1e6, t = Math.abs(r).toLocaleString(h && h.locale && h.locale.language, { minimumFractionDigits: dec, maximumFractionDigits: dec }); return min < 0 && r !== 0 ? (r > 0 ? '+' : '\u2212') + t : (r === 0 ? '0' : t); };
+    this._fmt = fmt;
     const last = ticks.length - 1;
     const tk = ticks.map(p => `<u style="${at(p)}"></u>`).join('');
     const tx = ticks.map((p, i) => (c.all_labels || i === 0 || i === last) ? `<span class="t ${!vert && i === 0 ? 'lo' : !vert && i === last ? 'hi' : ''}" style="${vert ? `bottom:${P(p)}` : `left:${i === 0 ? '0' : i === last ? '100%' : P(p)}`}">${esc(fmt(min + p * span))}</span>` : '').join('');
     const line = rf !== null && v !== null ? (() => { const lo = Math.min(rf, v), hi = Math.max(rf, v); return vert ? `<s style="bottom:${P(lo)};height:calc((100% - 12px)*${hi - lo})"></s>` : `<s style="left:${P(lo)};width:calc((100% - 12px)*${hi - lo})"></s>`; })() : '';
-    this.shadowRoot.innerHTML = `${this._style()}<div class="sc ${vert ? 'v' : 'h'}"><i></i>${tk}${line}${v === null ? '' : `<b style="${at(v)}"></b>`}${sp === null ? '' : `<em style="${at(sp)}"></em>`}${tx}${c.label ? `<span class="n">${esc(c.label)}</span>` : ''}</div>`;
+    this.shadowRoot.innerHTML = `${this._style()}<div class="sc ${vert ? 'v' : 'h'} ${ia ? 'i' : ''}"><i></i>${tk}${line}${v === null ? '' : `<b style="${at(v)}"></b>`}${sp === null ? '' : `<em style="${at(sp)}"></em>`}${tx}${c.label ? `<span class="n">${esc(c.label)}</span>` : ''}</div>`;
+    if (ia) this._wire(vert, min, max, span, step);
   }
 }
 
@@ -414,21 +442,30 @@ class MiesTitle extends MiesBase {
 /* ---------- list ---------- */
 // A list of rows. Batteries finds the sensors itself; List in an attribute prints a list that a sensor keeps (name and area).
 class MiesList extends MiesBase {
-  static getStubConfig() { return { source: 'battery' }; }
+  static getStubConfig() { return { source: 'entities', entities: [] }; }
   static getConfigForm() {
     const NUM = n => ({ name: n, selector: { number: { mode: 'box', step: 'any' } } });
     return form([
-      { name: 'source', selector: { select: { mode: 'dropdown', options: [{ value: 'battery', label: 'Batteries (found by itself)' }, { value: 'attribute', label: 'A list in an attribute' }] } } },
-      { type: 'expandable', name: '', title: 'Batteries', schema: [T('device_class'), NUM('below'), NUM('rows'), T('warn_when'),
+      { name: 'source', selector: { select: { mode: 'dropdown', options: [{ value: 'entities', label: 'Entities I pick' }, { value: 'battery', label: 'Batteries (found by itself)' }, { value: 'attribute', label: 'A list in an attribute' }] } } },
+      { type: 'expandable', name: '', title: 'Entities I pick', expanded: true, schema: [{ name: 'entities', selector: { entity: { multiple: true } } }, T('map'), NUM('decimals'), T('warn_when'),
         { name: 'tap', selector: { select: { mode: 'dropdown', options: [{ value: 'more-info', label: 'More info' }, { value: 'toggle', label: 'Toggle' }, { value: 'none', label: 'Nothing' }] } } }] },
+      { type: 'expandable', name: '', title: 'Batteries', schema: [T('device_class'), NUM('below'), NUM('rows')] },
       { type: 'expandable', name: '', title: 'A list in an attribute', schema: [E('entity'), { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } }] },
       T('empty')],
-    { device_class: 'Default: battery', below: 'Only rows below this number. Empty = all', rows: 'Most rows shown, default 10', warn_when: 'Default: <15', empty: 'Shown when there is nothing to list. Default: All good', attribute: 'A list of names, or of items with name and area' },
-    { source: 'What to list', device_class: 'Device class', below: 'Only below', rows: 'Rows', warn_when: 'Warning (red) when value is', tap: 'Tap on a row', entity: 'Entity', attribute: 'Attribute', empty: 'Text when empty' });
+    { map: 'on=Open, off=Closed', decimals: 'Empty = as the entity reports it', device_class: 'Default: battery', below: 'Only rows below this number. Empty = all', rows: 'Most rows shown, default 10', warn_when: 'Comma list or numbers, e.g. on, <15. Batteries default: <15. Applies to every source except an attribute list', empty: 'Shown when there is nothing to list. Default: All good', attribute: 'A list of names, or of items with name and area' },
+    { source: 'What to list', entities: 'Entities', map: 'Rename states', decimals: 'Decimals', device_class: 'Device class', below: 'Only below', rows: 'Rows', warn_when: 'Warning (red) when value is', tap: 'Tap on a row', entity: 'Entity', attribute: 'Attribute', empty: 'Text when empty' });
   }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
   _rows() {
     const c = this._c, h = this._h; if (!c || !h) return [];
+    if (!c.source || c.source === 'entities') {
+      const dec = parseInt(c.decimals);
+      return (Array.isArray(c.entities) ? c.entities : []).map(id => h.states[id] ? { id, e: h.states[id] } : null).filter(Boolean).map(r => {
+        const st = r.e.state, num = parseFloat(st), u = r.e.attributes.unit_of_measurement, m = lookup(c.map, st);
+        const txt = m ?? (!isNaN(num) && !isNaN(dec) ? num.toFixed(dec) : (st === 'unavailable' || st === 'unknown' ? st : st));
+        return { id: r.id, name: r.e.attributes.friendly_name || r.id, value: txt + (m === undefined && u ? ' ' + u : ''), n: st };
+      });
+    }
     if (c.source === 'attribute') {
       const v = c.entity && sv(h, c.entity, c.attribute); const arr = Array.isArray(v) ? v : [];
       return arr.map(x => typeof x === 'object' && x ? { name: x.name ?? '', side: x.area ?? '' } : { name: String(x), side: '' });
@@ -441,7 +478,7 @@ class MiesList extends MiesBase {
   set hass(h) { this._h = h; const sig = JSON.stringify(this._rows()); if (sig !== this._sig) { this._sig = sig; this._render(); } }
   _render() {
     const c = this._c; if (!c || !this._h) return;
-    const all = this._rows(), max = Math.max(1, parseInt(c.rows) || 10), shown = all.slice(0, max), warn = c.warn_when === undefined || c.warn_when === '' ? '<15' : c.warn_when, tap = c.tap || 'more-info';
+    const all = this._rows(), max = (!c.source || c.source === 'entities') ? Infinity : Math.max(1, parseInt(c.rows) || 10), shown = all.slice(0, max), warn = c.warn_when === undefined || c.warn_when === '' ? (c.source === 'battery' ? '<15' : '') : c.warn_when, tap = c.tap || 'more-info';
     const body = shown.length ? shown.map((r, i) => {
       const w = r.id && r.n !== undefined && inList(warn, String(r.n)), inner = `<span class="a">${esc(r.name)}</span>` + (r.value !== undefined ? `<span class="v">${esc(r.value)}</span>` : r.side ? `<span class="b">${esc(r.side)}</span>` : '');
       return r.id && tap !== 'none' ? `<button class="li ${w ? 'warn' : ''}" data-i="${i}">${inner}</button>` : `<div class="li ${w ? 'warn' : ''}">${inner}</div>`;
@@ -452,68 +489,79 @@ class MiesList extends MiesBase {
 }
 
 /* ---------- panel ---------- */
-// The panel reuses HA's own stack editor (title and the add / edit / move cards tabs), so every nested card stays editable in the visual editor.
-// That editor is loaded lazily by HA, so the first request for it asks the stack card for its editor.
-let stackEditorReady;
-const loadStackEditor = () => stackEditorReady || (stackEditorReady = (async () => {
-  if (!customElements.get('hui-stack-card-editor')) { const st = customElements.get('hui-vertical-stack-card'); if (st && st.getConfigElement) { try { await st.getConfigElement(); } catch (e) { /* fall through */ } } }
-  await Promise.race([customElements.whenDefined('hui-stack-card-editor'), new Promise(r => setTimeout(r, 3000))]);
-})());
+// The panel reuses HA's own stack editor (add / edit / move cards tabs), so every nested card stays editable in the visual editor, and adds a width and height field per card.
+// HA loads that editor lazily, and in a fresh browser nothing has asked for it yet. Building a stack card through the card helpers makes HA load it.
+const stackEditorEl = async () => {
+  const wait = (name, ms) => Promise.race([customElements.whenDefined(name), new Promise(r => setTimeout(r, ms))]);
+  if (!customElements.get('hui-stack-card-editor')) {
+    try { const hp = window.loadCardHelpers && await window.loadCardHelpers(); if (hp) hp.createCardElement({ type: 'vertical-stack', cards: [] }); } catch (e) { /* try the next way */ }
+    await wait('hui-vertical-stack-card', 4000);
+    const st = customElements.get('hui-vertical-stack-card');
+    if (st && st.getConfigElement) { try { const el = await st.getConfigElement(); if (el) return el; } catch (e) { /* fall through */ } }
+    await wait('hui-stack-card-editor', 3000);
+  }
+  return customElements.get('hui-stack-card-editor') ? document.createElement('hui-stack-card-editor') : null;
+};
+const cardName = (c, i) => String(c.label || c.text || c.entity || (c.type || 'card').replace('custom:mies-', '')) ;
 class MiesPanelEditor extends HTMLElement {
   setConfig(c) { this._c = { ...c }; this._push(); }
   set hass(h) { this._hass = h; if (this._ed) this._ed.hass = h; if (this._f) this._f.hass = h; }
   set lovelace(l) { this._ll = l; if (this._ed) this._ed.lovelace = l; }
-  _emit(c) { this._c = c; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: c }, bubbles: true, composed: true })); }
+  _emit(c) { delete c.title; delete c.widths; this._c = c; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: c }, bubbles: true, composed: true })); }
   async _push() {
-    await loadStackEditor(); if (!this._c) return;
+    if (!this._ed && !this._failed) { this._ed = await stackEditorEl(); if (!this._ed) { this._failed = true; } else { this._ed.hass = this._hass; this._ed.lovelace = this._ll; this._ed.addEventListener('config-changed', ev => { ev.stopPropagation(); const c = { ...this._c, cards: ev.detail.config.cards }; delete c.title; this._emit(c); }); this.appendChild(this._ed); } }
+    if (!this._c) return;
+    if (this._failed && !this._msg) { this._msg = document.createElement('p'); this._msg.textContent = "Home Assistant's card list editor did not load. Reload the page, or use the code editor."; this.appendChild(this._msg); }
+    if (this._ed) this._ed.setConfig({ type: 'vertical-stack', cards: this._c.cards || [] });
+    this._sizes();
+  }
+  // One row per card: width in columns (of 12) and height in rows. Empty = the card's own size. Stored in the card's own grid_options.
+  _sizes() {
+    const cards = this._c.cards || [], key = cards.map((c, i) => cardName(c, i)).join('|');
     if (!this._f) {
-      const f = this._f = document.createElement('ha-form');
-      f.schema = [{ name: 'widths', selector: { text: {} } }]; f.computeLabel = () => 'Widths (columns per card)'; f.computeHelper = () => 'e.g. 2-3-2-3-2. Repeats. 0 or empty = the card\'s own size';
-      f.addEventListener('value-changed', ev => { ev.stopPropagation(); const w = String((ev.detail.value || {}).widths || '').trim(), c = { ...this._c }; if (w) c.widths = w; else delete c.widths; this._emit(c); });
+      const f = this._f = document.createElement('ha-form'); f.style.display = 'block'; f.style.marginTop = '16px';
+      f.computeLabel = s => { const i = parseInt(s.name.slice(1)), n = cardName((this._c.cards || [])[i] || {}, i); return `${i + 1} \u00b7 ${n} \u2013 ${s.name[0] === 'c' ? 'columns' : 'rows'}`; };
+      f.addEventListener('value-changed', ev => {
+        ev.stopPropagation(); const v = ev.detail.value || {}, cs = (this._c.cards || []).map(c => ({ ...c, grid_options: { ...(c.grid_options || {}) } })); let hit = false;
+        cs.forEach((c, i) => [['c', 'columns'], ['r', 'rows']].forEach(([p, k]) => { const nv = v[p + i], ov = c.grid_options[k]; if (nv === undefined || nv === '' || nv === null) { if (typeof ov === 'number') { delete c.grid_options[k]; hit = true; } } else if (+nv !== ov) { c.grid_options[k] = +nv; hit = true; } }));
+        if (!hit) return; cs.forEach(c => { if (!Object.keys(c.grid_options).length) delete c.grid_options; });
+        this._emit({ ...this._c, cards: cs }); if (this._ed) this._ed.setConfig({ type: 'vertical-stack', cards: cs });
+      });
       this.appendChild(f);
     }
-    this._f.hass = this._hass; this._f.data = { widths: this._c.widths || '' };
-    if (!this._ed) {
-      this._ed = document.createElement('hui-stack-card-editor'); this._ed.hass = this._hass; this._ed.lovelace = this._ll;
-      // The inner editor edits a vertical-stack (its labels exist for that type); the panel keeps its own type and every other key.
-      this._ed.addEventListener('config-changed', ev => {
-        ev.stopPropagation(); const { type, cards, title } = ev.detail.config; const c = { ...this._c, cards }; if (title) c.title = title; else delete c.title; this._emit(c);
-      });
-      this.appendChild(this._ed);
-    }
-    this._ed.setConfig({ type: 'vertical-stack', title: this._c.title, cards: this._c.cards || [] });
+    if (key !== this._key) { this._key = key; const N = max => ({ number: { min: 1, max, mode: 'box' } }); this._f.schema = cards.map((c, i) => ({ type: 'grid', name: '', schema: [{ name: 'c' + i, selector: N(12) }, { name: 'r' + i, selector: N(12) }] })); }
+    const d = {}; cards.forEach((c, i) => { const g = c.grid_options || {}; if (typeof g.columns === 'number') d['c' + i] = g.columns; if (typeof g.rows === 'number') d['r' + i] = g.rows; });
+    this._f.hass = this._hass; this._f.data = d; this._f.style.display = cards.length ? 'block' : 'none';
   }
 }
 
 class MiesPanel extends MiesBase {
-  static getStubConfig() { return { title: 'Panel', cards: [] }; }
-  static async getConfigElement() { await loadStackEditor(); return document.createElement('mies-panel-editor'); }
+  static getStubConfig() { return { cards: [] }; }
+  static async getConfigElement() { return document.createElement('mies-panel-editor'); }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4, min_rows: 2 }; }
   getCardSize() { return 2; }
   setConfig(c) { this._c = { ...c, cards: Array.isArray(c.cards) ? c.cards : [] }; this._build(); }
   set hass(h) { this._h = h; (this._kids || []).forEach(k => { k.hass = h; }); }
-  // Children sit on the same 56 px / 8 px lattice as a section, counted in this panel's columns. Columns: the child's own grid_options, else the panel's widths list (repeats), else the size the child asks for. Rows: the size the child asks for, else its grid_options.
+  // Children sit on the same 56 px / 8 px lattice as a section, counted in this panel's columns. Columns: the child's own grid_options, else the size the child asks for. Rows: the size the child asks for, else its grid_options.
   async _build() {
     const c = this._c, token = this._tok = {}; if (!c) return;
     const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; if (token !== this._tok) return;
     const n = Math.max(1, Math.min(12, +(c.grid_options && c.grid_options.columns) || 12));
     this._kids = [];
-    const wl = String(c.widths || '').split(/[\s,\-]+/).filter(x => x !== '').map(Number);
     const cells = (c.cards || []).map((cfg, i) => {
       let el; try { el = helpers ? helpers.createCardElement(cfg) : null; } catch (e) { el = null; }
       if (!el) { el = document.createElement('div'); el.className = 'lab'; el.textContent = 'Card unavailable'; }
       if (this._h) el.hass = this._h; this._kids.push(el);
       const g = { ...((el.getGridOptions && el.getGridOptions()) || {}), ...(cfg.grid_options || {}) };
-      const own = cfg.grid_options && typeof cfg.grid_options.columns === 'number', w0 = wl.length ? wl[i % wl.length] : 0;
-      const cols = Math.max(1, Math.min(n, own ? g.columns : w0 > 0 ? w0 : typeof g.columns === 'number' ? g.columns : n)), rows = typeof g.rows === 'number' ? Math.max(1, g.rows) : 1;
+      const cols = Math.max(1, Math.min(n, typeof g.columns === 'number' ? g.columns : n)), rows = typeof g.rows === 'number' ? Math.max(1, g.rows) : 1;
       const w = document.createElement('div'); w.className = 'c'; w.style.cssText = `grid-column:span ${cols};grid-row:span ${rows}`; w.appendChild(el); return w;
     });
-    this.shadowRoot.innerHTML = this._style() + `<div class="pn">${c.title ? `<div class="ttl under"><span class="tt">${esc(c.title)}</span></div>` : ''}<div class="body" style="--n:${n}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
+    this.shadowRoot.innerHTML = this._style() + `<div class="pn"><div class="body" style="--n:${n}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
     const body = this.shadowRoot.querySelector('.body'); cells.forEach(w => body.appendChild(w));
   }
 }
 
-const REG = [['mies-reading', MiesReading, 'Mies reading', 'Information: label over text, LED when on'], ['mies-key', MiesKey, 'Mies key', 'Action: a square key'], ['mies-round', MiesRound, 'Mies round key', 'Action: a 56 px round key with an icon or short text'], ['mies-scale', MiesScale, 'Mies scale', 'Read-only scale with marker and target'], ['mies-keypad', MiesKeypad, 'Mies keypad', 'Code entry for an alarm panel'], ['mies-title', MiesTitle, 'Mies title', 'Section title with a rule'], ['mies-list', MiesList, 'Mies list', 'Low batteries, or a list kept in a sensor attribute'], ['mies-panel', MiesPanel, 'Mies panel', 'A panel with a title that holds other cards'], ['mies-playing', MiesPlaying, 'Mies playing', 'The cover of what Music Assistant plays'], ['mies-shelf', MiesShelf, 'Mies shelf', 'Favourites from Music Assistant as cover tiles']];
+const REG = [['mies-reading', MiesReading, 'Mies reading', 'Information: label over text, LED when on'], ['mies-key', MiesKey, 'Mies key', 'Action: a square key'], ['mies-round', MiesRound, 'Mies round key', 'Action: a 56 px round key with an icon or short text'], ['mies-scale', MiesScale, 'Mies scale', 'Read-only scale with marker and target'], ['mies-keypad', MiesKeypad, 'Mies keypad', 'Code entry for an alarm panel'], ['mies-title', MiesTitle, 'Mies title', 'Section title with a rule'], ['mies-list', MiesList, 'Mies list', 'Low batteries, or a list kept in a sensor attribute'], ['mies-panel', MiesPanel, 'Mies panel', 'A panel that holds other cards, each with its own width'], ['mies-playing', MiesPlaying, 'Mies playing', 'The cover of what Music Assistant plays'], ['mies-shelf', MiesShelf, 'Mies shelf', 'Favourites from Music Assistant as cover tiles']];
 if (!customElements.get('mies-panel-editor')) customElements.define('mies-panel-editor', MiesPanelEditor);
 window.customCards = window.customCards || [];
 for (const [tag, cls, name, description] of REG) { if (!customElements.get(tag)) customElements.define(tag, cls); window.customCards.push({ type: tag, name, description, preview: true }); }

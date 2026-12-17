@@ -17,9 +17,9 @@ All options appear in the visual editor. Text fields marked *list* take comma-se
 | `custom:mies-reading` | Reading | Information. Label over text. LED when on. No border. |
 | `custom:mies-key` | Key | Action. 1 px line. Shows a state only through `text` or `map`. |
 | `custom:mies-round` | Round key | Action. A 56 px circle with an icon (default: the entity's own) or 1-4 characters. Filled with a colour that follows a state. Optional name and state to the left or right. |
-| `custom:mies-list` | List | Rows of name and value. Batteries: finds the sensors by device class (default battery), optional `below`, `rows` limit (default 10), red when `warn_when` (default `<15`); a tap on a row does More info, Toggle or Nothing for all rows. Or a list kept in a sensor attribute (items with a name and an area), for example a list of offline devices. Empty text is a field. |
-| `custom:mies-panel` | Panel | A white card with a title that holds other cards. Children keep their own sizes (`grid_options`, else the size each card asks for) on the same 56 px / 8 px lattice, counted in the panel's own columns. Edited in the visual editor with HA's stack editor. A child's `visibility` is not applied: put it on the panel. |
-| `custom:mies-scale` | Scale | 1 px line with ticks, a value marker, an optional setpoint triangle and an optional reference. Vertical or horizontal. Read-only. |
+| `custom:mies-list` | List | Rows of name and value. Default: entities you pick (`entities`), with `map` (rename states), `decimals`, `warn_when` and `tap`; all rows are shown. Batteries: finds the sensors by device class (default battery), optional `below`, `rows` limit (default 10), red when `warn_when` (default `<15`); a tap on a row does More info, Toggle or Nothing for all rows. Or a list kept in a sensor attribute (items with a name and an area), for example a list of offline devices. Empty text is a field. |
+| `custom:mies-panel` | Panel | A white card that holds other cards (add a `mies-title` card for a title). Each card has its own width and height: the editor shows columns and rows per card and stores them in that card's `grid_options`; without them a card uses the size it asks for. Same 56 px / 8 px lattice, counted in the panel's own columns. Edited in the visual editor with HA's stack editor. A child's `visibility` is not applied: put it on the panel. |
+| `custom:mies-scale` | Scale | 1 px line with ticks, a value marker, an optional setpoint triangle and an optional reference. Vertical or horizontal. Read-only, or with `interactive: true` a touch or drag sets the Setpoint entity (else the Value entity): number, input number, light brightness, media player volume, climate, cover, fan. It snaps to `step` and has a thin border, like a key. |
 | `custom:mies-title` | Text | Section title with a 1 px rule. |
 
 ### Reading and key options
@@ -91,6 +91,12 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 - `since`: show time since last change (motion lists). `show_state` and `label_from_entity` were removed in v0.4.0.
 - Number tests in state lists: `warn_when: "<10"`, `led: ">27=red, >21=orange, <15=blue"`.
 - `mies-scale` takes `attribute` (e.g. `volume_level`, `brightness`).
+
+## v0.5.0
+
+- `mies-panel`: no title (use a `mies-title` card inside), no `widths` string. Width and height per card as fields in the editor, stored in each card's `grid_options`. The card list editor now loads in a fresh browser.
+- `mies-scale`: `interactive` (touch or drag to set). A scale now redraws when its Setpoint or Reference entity changes.
+- `mies-list`: new default source `entities` (a list you pick, with `map`, `decimals`, `warn_when`, `tap`).
 
 ## v0.4.0
 
