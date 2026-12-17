@@ -92,6 +92,13 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 - Number tests in state lists: `warn_when: "<10"`, `led: ">27=red, >21=orange, <15=blue"`.
 - `mies-scale` takes `attribute` (e.g. `volume_level`, `brightness`).
 
+## v0.5.1
+
+- `mies-panel`: without the theme token the panel follows HA's card background (dark in dark mode) instead of white. Re-copy `themes/mies.yaml` anyway.
+- `mies-scale`: a vertical scale puts its label below, centred on the axis. Horizontal scales are inset 16 px so their label and first tick line up with left-aligned text.
+- `mies-reading`: a hero text shrinks to fit a narrow card instead of cutting the number, and sits at the top of its cell so its label lines up with the label next to it.
+- `mies-reading` and `mies-key`: `size: large` (24 px text, 18 px key label). A key can now take `size`.
+
 ## v0.5.0
 
 - `mies-panel`: no title (use a `mies-title` card inside), no `widths` string. Every card has a width field of its own (`grid_options.columns`). The card list editor now loads in a fresh browser.

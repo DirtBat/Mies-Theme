@@ -8,18 +8,18 @@
  * mies-keypad   code entry for an alarm panel: display and 12 keys
  * mies-title    section title with a 1px rule
  * mies-list     rows: low batteries, or a list a sensor keeps (offline devices)
- * mies-panel    a white panel with a title that holds other cards
+ * mies-panel    a panel that holds other cards
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
 const DEFAULT_ON = 'on,home,playing,armed_home,armed_away,armed_night,armed_vacation,armed_custom_bypass';
 
 const CSS = `
-:host{display:block;position:relative;height:100%;--k-ground:var(--mies-ground,#ecebe7);--k-panel:var(--mies-panel,#fff);--k-tint:var(--mies-tint,#e3e1db);--k-line:var(--mies-line,#7a7872);--k-ink:var(--mies-ink,#151515);--k-dim:var(--mies-dim,#5e5d59);--k-alert:var(--mies-alert,#c8281e);--k-alert-ink:var(--mies-alert-ink,#fff);--s:var(--mies-ui-scale,1)}
+:host{display:block;position:relative;height:100%;--k-ground:var(--mies-ground,#ecebe7);--k-panel:var(--mies-panel,var(--card-background-color,#fff));--k-tint:var(--mies-tint,#e3e1db);--k-line:var(--mies-line,#7a7872);--k-ink:var(--mies-ink,#151515);--k-dim:var(--mies-dim,#5e5d59);--k-alert:var(--mies-alert,#c8281e);--k-alert-ink:var(--mies-alert-ink,#fff);--s:var(--mies-ui-scale,1)}
 *{box-sizing:border-box}
 .p{position:relative;width:100%;height:100%;min-height:56px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px;text-align:center;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif);background:transparent;border:0;overflow:hidden;font-size:calc(18px*var(--s))}
 .p.left{align-items:flex-start;text-align:left;padding:0 16px}.p.right{align-items:flex-end;text-align:right;padding:0 16px}
@@ -29,7 +29,8 @@ const CSS = `
 .lab{font-size:calc(11px*var(--s));line-height:1.27;letter-spacing:.16em;text-transform:uppercase;color:var(--k-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .key .lab{color:var(--k-ink);font-weight:500}
 .tx{line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.hero{font-size:calc(60px*var(--s));line-height:1.07;font-weight:300}.hero small{font-size:calc(18px*var(--s));font-weight:400;margin-left:4px}
+.hero{font-size:min(calc(60px*var(--s)),28cqw);line-height:1.07;font-weight:300}.tx.large{font-size:calc(24px*var(--s))}.p.key.large .lab{font-size:calc(18px*var(--s))}
+.p.big{justify-content:flex-start;padding-top:10px}.p{container-type:inline-size}.hero small{font-size:calc(18px*var(--s));font-weight:400;margin-left:4px}
 .warn .lab,.warn .tx{color:var(--k-alert-ink)}
 .led{position:absolute;top:0;left:50%;margin-left:-20px;width:40px;height:4px}
 .left .led{top:0;bottom:0;left:0;margin:0;width:4px;height:auto}
@@ -73,14 +74,14 @@ button.li{cursor:pointer}.ls.center .li{justify-content:center}.ls.right .li{jus
 .sc .n{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.16em;color:var(--k-dim);font-style:normal}
 .sc .t{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);white-space:nowrap}
 .sc.i{cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:inset 0 0 0 1px var(--k-line)}.sc.i.h{touch-action:pan-y}.sc.i.v{touch-action:pan-x}
-.sc.h i{left:6px;right:6px;top:50%;height:1px}.sc.h u{top:calc(50% - 3px);width:1px;height:8px}.sc.h b{top:calc(50% - 4.5px);width:3px;height:10px;margin-left:-1px}.sc.h s{top:calc(50% - 1px);height:3px}
+.sc.h i{left:16px;right:16px;top:50%;height:1px}.sc.h u{top:calc(50% - 3px);width:1px;height:8px}.sc.h b{top:calc(50% - 4.5px);width:3px;height:10px;margin-left:-1px}.sc.h s{top:calc(50% - 1px);height:3px}
 .sc.h em{top:calc(50% - 15px);border-top:9px solid var(--k-ink);border-bottom:0;margin-left:-5px}
 .sc.h .t{top:calc(50% + 10px);transform:translateX(-50%)}.sc.h .t.lo{transform:none}.sc.h .t.hi{transform:translateX(-100%)}
-.sc.h .n{left:0;top:0}
-.sc.v i{left:50%;top:6px;bottom:6px;width:1px}.sc.v u{left:calc(50% - 3px);height:1px;width:8px}.sc.v b{left:calc(50% - 4.5px);height:3px;width:10px;margin-bottom:-1px}.sc.v s{left:calc(50% - 1px);width:3px}
+.sc.h .n{left:16px;top:0}
+.sc.v i{left:50%;top:6px;bottom:calc(6px + var(--lb,0px));width:1px}.sc.v u{left:calc(50% - 3px);height:1px;width:8px}.sc.v b{left:calc(50% - 4.5px);height:3px;width:10px;margin-bottom:-1px}.sc.v s{left:calc(50% - 1px);width:3px}
 .sc.v em{left:calc(50% + 8px);border-right:9px solid var(--k-ink);border-left:0;margin-bottom:-5px}
 .sc.v .t{right:calc(50% + 10px);transform:translateY(50%)}
-.sc.v .n{left:calc(50% + 24px);top:0}
+.sc.v .n{left:50%;bottom:0;transform:translateX(-50%);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 `;
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -152,11 +153,11 @@ class MiesPiece extends MiesBase {
   static schema(key) {
     const state = { type: 'expandable', name: '', title: 'State', schema: stateFields(key) }, actions = { type: 'expandable', name: '', title: 'Actions', schema: [ACT('tap_action')] };
     // A key is an action: it shows a state only through Text or Rename states, and has no number formatting (that is a reading).
-    if (key) return [E('entity'), T('label'), T('text'), T('map'), SEL('align', OPT(['left', 'center', 'right'])), { name: 'icon', selector: { icon: {} } }, state, actions];
+    if (key) return [E('entity'), T('label'), T('text'), T('map'), { type: 'grid', name: '', schema: [SEL('size', OPT(['text', 'large'])), SEL('align', OPT(['left', 'center', 'right']))] }, { name: 'icon', selector: { icon: {} } }, state, actions];
     return [E('entity'), ATTR, T('label'), T('text'), T('map'),
       { type: 'grid', name: '', schema: [T('unit'), { name: 'decimals', selector: { number: { min: 0, max: 3, mode: 'box' } } }] },
       { name: 'since', selector: { boolean: {} } },
-      { type: 'grid', name: '', schema: [SEL('size', OPT(['text', 'hero'])), SEL('align', OPT(['left', 'center', 'right']))] },
+      { type: 'grid', name: '', schema: [SEL('size', OPT(['text', 'large', 'hero'])), SEL('align', OPT(['left', 'center', 'right']))] },
       { name: 'icon', selector: { icon: {} } }, state, actions];
   }
   static getConfigForm() { return form(MiesPiece.schema(false), { attribute: 'Brightness and volume level show as a percentage', label: 'Empty = the entity name' }); }
@@ -191,8 +192,8 @@ class MiesPiece extends MiesBase {
     const label = c.label || (!key && ent ? ent.attributes.friendly_name || '' : '');   // a reading with no label takes the entity name
     const icon = c.icon ? `<ha-icon icon="${esc(c.icon)}"></ha-icon>` : '';
     const body = (icon ? `<div class="tx">${icon}</div>` : '')
-      + (label ? `<div class="lab">${esc(label)}</div>` : '') + (text !== '' ? `<div class="tx ${c.size === 'hero' ? 'hero' : ''}">${esc(text)}</div>` : '');
-    this.shadowRoot.innerHTML = `${this._style()}<${key ? 'button' : 'div'} class="p ${key ? 'key' : ''} ${al} ${warn ? 'warn' : ''} ${sel ? 'sel' : ''}">${led ? `<div class="led c-${led}"></div>` : ''}${body}</${key ? 'button' : 'div'}>`;
+      + (label ? `<div class="lab">${esc(label)}</div>` : '') + (text !== '' ? `<div class="tx ${c.size === 'hero' ? 'hero' : c.size === 'large' ? 'large' : ''}">${esc(text)}</div>` : '');
+    this.shadowRoot.innerHTML = `${this._style()}<${key ? 'button' : 'div'} class="p ${key ? 'key' : ''} ${c.size === 'hero' ? 'big' : ''} ${c.size === 'large' ? 'large' : ''} ${al} ${warn ? 'warn' : ''} ${sel ? 'sel' : ''}">${led ? `<div class="led c-${led}"></div>` : ''}${body}</${key ? 'button' : 'div'}>`;
     const el = this.shadowRoot.querySelector('.p');
     if (key || c.tap_action || c.entity) { el.style.cursor = 'pointer'; this._bind(el); }
   }
@@ -205,7 +206,7 @@ class MiesKey extends MiesPiece {
   get _key() { return true; }
   static getStubConfig() { return { label: 'Key' }; }
   static getConfigForm() { return form(MiesPiece.schema(true)); }
-  setConfig(c) { const { attribute, unit, decimals, since, size, hold_action, ...rest } = c; super.setConfig(rest); }
+  setConfig(c) { const { attribute, unit, decimals, since, hold_action, ...rest } = c; super.setConfig(rest); }
   getGridOptions() { return { columns: 4, rows: 1, min_columns: 2, min_rows: 1 }; }
 }
 
@@ -309,9 +310,10 @@ class MiesScale extends MiesBase {
   }
   _wire(vert, min, max, span, step, at) {
     const sc = this.shadowRoot.querySelector('.sc.i'); if (!sc) return;
+    const lb = vert && this._c.label ? 28 : 0, PP = f => vert ? `calc(6px + ${lb}px + (100% - 12px - ${lb}px)*${f})` : `calc(16px + (100% - 32px)*${f})`;
     const mk = sc.querySelector(this._c.setpoint ? 'em' : 'b'), nm = sc.querySelector('.n'), base = nm ? nm.textContent : '';
-    const val = ev => { const r = sc.getBoundingClientRect(), p = vert ? 1 - (ev.clientY - r.top - 6) / (r.height - 12) : (ev.clientX - r.left - 6) / (r.width - 12); let x = min + Math.max(0, Math.min(1, p)) * span; const st = step > 0 ? step : span / 100; x = min + Math.round((x - min) / st) * st; return Math.round(Math.min(max, Math.max(min, x)) * 1e6) / 1e6; };
-    const show = x => { const f = (x - min) / span; mk.style[vert ? 'bottom' : 'left'] = `calc(6px + (100% - 12px)*${f})`; if (nm) nm.textContent = `${base}  ${this._fmt(x)}`; };
+    const val = ev => { const r = sc.getBoundingClientRect(), p = vert ? (r.bottom - lb - 6 - ev.clientY) / (r.height - 12 - lb) : (ev.clientX - r.left - 16) / (r.width - 32); let x = min + Math.max(0, Math.min(1, p)) * span; const st = step > 0 ? step : span / 100; x = min + Math.round((x - min) / st) * st; return Math.round(Math.min(max, Math.max(min, x)) * 1e6) / 1e6; };
+    const show = x => { const f = (x - min) / span; mk.style[vert ? 'bottom' : 'left'] = PP(f); if (nm) nm.textContent = `${base}  ${this._fmt(x)}`; };
     sc.onpointerdown = ev => { this._drag = true; sc.setPointerCapture(ev.pointerId); this._x = val(ev); show(this._x); };
     sc.onpointermove = ev => { if (this._drag) { this._x = val(ev); show(this._x); } };
     sc.onpointerup = sc.onpointercancel = ev => { if (!this._drag) return; this._drag = false; this._sig = null; if (ev.type === 'pointerup') this._write(this._x); else { this._render(); } };
@@ -325,16 +327,16 @@ class MiesScale extends MiesBase {
     const ia = !!c.interactive; let v = pos(this._n(c.entity, c.attribute)), sp = pos(this._n(c.setpoint, c.setpoint_attribute, c.setpoint_value));
     if (ia) { if (c.setpoint) { if (sp === null) sp = 0; } else if (v === null) v = 0; }
     const rf = pos(this._n(c.reference, c.reference_attribute, c.reference_value));
-    const P = p => `calc(6px + (100% - 12px)*${p})`, at = p => vert ? `bottom:${P(p)}` : `left:${P(p)}`;
+    const lb = vert && c.label ? 28 : 0, P = p => vert ? `calc(6px + ${lb}px + (100% - 12px - ${lb}px)*${p})` : `calc(16px + (100% - 32px)*${p})`, at = p => vert ? `bottom:${P(p)}` : `left:${P(p)}`;
     const step = parseFloat(c.step), dec = (String(c.step ?? '').split('.')[1] || '').length;
     const ticks = [0, 1]; if (step > 0 && span / step <= 200) { ticks.length = 0; for (let i = 0, n = Math.round(span / step); i <= n; i++) ticks.push(Math.min(1, i * step / span)); if (ticks[ticks.length - 1] < 1) ticks.push(1); }
     const fmt = x => { const r = Math.round(x * 1e6) / 1e6, t = Math.abs(r).toLocaleString(h && h.locale && h.locale.language, { minimumFractionDigits: dec, maximumFractionDigits: dec }); return min < 0 && r !== 0 ? (r > 0 ? '+' : '\u2212') + t : (r === 0 ? '0' : t); };
     this._fmt = fmt;
     const last = ticks.length - 1;
     const tk = ticks.map(p => `<u style="${at(p)}"></u>`).join('');
-    const tx = ticks.map((p, i) => (c.all_labels || i === 0 || i === last) ? `<span class="t ${!vert && i === 0 ? 'lo' : !vert && i === last ? 'hi' : ''}" style="${vert ? `bottom:${P(p)}` : `left:${i === 0 ? '0' : i === last ? '100%' : P(p)}`}">${esc(fmt(min + p * span))}</span>` : '').join('');
-    const line = rf !== null && v !== null ? (() => { const lo = Math.min(rf, v), hi = Math.max(rf, v); return vert ? `<s style="bottom:${P(lo)};height:calc((100% - 12px)*${hi - lo})"></s>` : `<s style="left:${P(lo)};width:calc((100% - 12px)*${hi - lo})"></s>`; })() : '';
-    this.shadowRoot.innerHTML = `${this._style()}<div class="sc ${vert ? 'v' : 'h'} ${ia ? 'i' : ''}"><i></i>${tk}${line}${v === null ? '' : `<b style="${at(v)}"></b>`}${sp === null ? '' : `<em style="${at(sp)}"></em>`}${tx}${c.label ? `<span class="n">${esc(c.label)}</span>` : ''}</div>`;
+    const tx = ticks.map((p, i) => (c.all_labels || i === 0 || i === last) ? `<span class="t ${!vert && i === 0 ? 'lo' : !vert && i === last ? 'hi' : ''}" style="${vert ? `bottom:${P(p)}` : `left:${i === 0 ? '16px' : i === last ? 'calc(100% - 16px)' : P(p)}`}">${esc(fmt(min + p * span))}</span>` : '').join('');
+    const line = rf !== null && v !== null ? (() => { const lo = Math.min(rf, v), hi = Math.max(rf, v); return vert ? `<s style="bottom:${P(lo)};height:calc((100% - 12px - ${lb}px)*${hi - lo})"></s>` : `<s style="left:${P(lo)};width:calc((100% - 32px)*${hi - lo})"></s>`; })() : '';
+    this.shadowRoot.innerHTML = `${this._style()}<div class="sc ${vert ? 'v' : 'h'} ${ia ? 'i' : ''}" style="--lb:${lb}px"><i></i>${tk}${line}${v === null ? '' : `<b style="${at(v)}"></b>`}${sp === null ? '' : `<em style="${at(sp)}"></em>`}${tx}${c.label ? `<span class="n">${esc(c.label)}</span>` : ''}</div>`;
     if (ia) this._wire(vert, min, max, span, step);
   }
 }
