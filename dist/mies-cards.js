@@ -22,7 +22,7 @@ const CSS = `
 :host{display:block;position:relative;height:100%;--k-ground:var(--mies-ground,#ecebe7);--k-panel:var(--mies-panel,#fff);--k-tint:var(--mies-tint,#e3e1db);--k-line:var(--mies-line,#7a7872);--k-ink:var(--mies-ink,#151515);--k-dim:var(--mies-dim,#5e5d59);--k-alert:var(--mies-alert,#c8281e);--k-alert-ink:var(--mies-alert-ink,#fff);--s:var(--mies-ui-scale,1)}
 *{box-sizing:border-box}
 .p{position:relative;width:100%;height:100%;min-height:56px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px;text-align:center;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif);background:transparent;border:0;overflow:hidden;font-size:calc(18px*var(--s))}
-.p.left{align-items:flex-start;text-align:left;padding:0 16px}
+.p.left{align-items:flex-start;text-align:left;padding:0 16px}.p.right{align-items:flex-end;text-align:right;padding:0 16px}
 .p.key{border:1px solid var(--k-line);cursor:pointer;font:inherit;font-size:calc(18px*var(--s));color:var(--k-ink)}
 .p.key.sel{border-color:var(--k-ink);box-shadow:inset 0 0 0 1px var(--k-ink)}
 .p.warn{background:var(--k-alert);border-color:var(--k-alert);color:var(--k-alert-ink)}
@@ -60,9 +60,10 @@ const CSS = `
 .pn .body{display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
 .pn .c{min-width:0;display:block}.pn .c>*{display:block;height:100%}
 .pn .none{min-height:56px;display:flex;align-items:center;justify-content:center}
-.ls{display:flex;flex-direction:column;gap:4px;font-family:var(--primary-font-family,Futura,Jost,sans-serif);color:var(--k-ink)}
-.li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 16px;font-size:calc(18px*var(--s));text-align:left;background:transparent;border:0;font-family:inherit;color:inherit;width:100%}
-button.li{cursor:pointer}.li .a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .b{flex:none;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}.li .v{flex:none}
+.ls{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:2px 8px;font-family:var(--primary-font-family,Futura,Jost,sans-serif);color:var(--k-ink)}
+.li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding:0 16px;font-size:calc(18px*var(--s));text-align:left;background:transparent;border:0;font-family:inherit;color:inherit;width:100%}
+button.li{cursor:pointer}.ls.center .li{justify-content:center}.ls.right .li{justify-content:flex-end}.li.more,.li.none{grid-column:1/-1}
+.li.c{flex-direction:column;justify-content:center;gap:2px;min-height:48px;align-items:flex-start;text-align:left}.ls.center .li.c{align-items:center;text-align:center}.ls.right .li.c{align-items:flex-end;text-align:right}.li.c .a{order:-1;font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase;color:var(--k-dim);max-width:100%}.li.c .v{max-width:100%}.li.warn .a{color:inherit}.li .a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .b{flex:none;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}.li .v{flex:none}
 .li.warn{background:var(--k-alert);color:var(--k-alert-ink)}.li.warn .b{color:var(--k-alert-ink)}
 .li.more{min-height:24px;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}
 .li.none{justify-content:center;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}
@@ -100,7 +101,9 @@ const LABELS = { entity: 'Entity', attribute: 'Attribute (empty = state)', label
   icon: 'Icon', tap_action: 'Tap action', labels: 'Rename options', min: 'Minimum', max: 'Maximum', target: 'Target entity', orientation: 'Orientation', state_entity: 'State entity (LED, warning, outline)', since: 'Show time since last change', warn_text: 'Text while warning', kind: 'Kind', index: 'Position (0 = first)', players: 'Players', script: 'Script' };
 const HELP = { map: 'on=Open, off=Closed', led: 'One colour for on, home, playing and armed, or per state: open=orange, day=blue. Numbers: <20=orange',
   warn_when: 'Comma list, e.g. unavailable, triggered', labels: 'Day=Morning, Night=Late', selected_when: 'Comma list, e.g. on. Numbers: >20 or <10', state_entity: 'Empty = the entity above. Use another entity to drive LED and warning', players: 'Comma list of media players that mark the tile as playing', script: 'Optional. A script that runs with media_id and media_type. Empty = play straight on a Music Assistant player' };
-const form = (schema, help = {}, labels = {}) => ({ schema, computeLabel: s => labels[s.name] || LABELS[s.name] || s.name, computeHelper: s => help[s.name] ?? HELP[s.name] });
+// Every card also gets its width inside a Mies panel (columns of 12), stored in its own grid_options.
+const WIDTH = { type: 'grid', name: 'grid_options', schema: [{ name: 'columns', mies_width: true, selector: { number: { min: 1, max: 12, mode: 'box' } } }] };
+const form = (schema, help = {}, labels = {}) => ({ schema: [...schema, WIDTH], computeLabel: s => s.mies_width ? 'Width in a panel (columns of 12)' : labels[s.name] || LABELS[s.name] || s.name, computeHelper: s => s.mies_width ? 'Empty = the size the card asks for' : help[s.name] ?? HELP[s.name] });
 const T = n => ({ name: n, selector: { text: {} } });
 const E = n => ({ name: n, selector: { entity: {} } });
 const ATTR = { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } };   // dropdown of the chosen entity's attributes
@@ -149,11 +152,11 @@ class MiesPiece extends MiesBase {
   static schema(key) {
     const state = { type: 'expandable', name: '', title: 'State', schema: stateFields(key) }, actions = { type: 'expandable', name: '', title: 'Actions', schema: [ACT('tap_action')] };
     // A key is an action: it shows a state only through Text or Rename states, and has no number formatting (that is a reading).
-    if (key) return [E('entity'), T('label'), T('text'), T('map'), { name: 'icon', selector: { icon: {} } }, state, actions];
+    if (key) return [E('entity'), T('label'), T('text'), T('map'), SEL('align', OPT(['left', 'center', 'right'])), { name: 'icon', selector: { icon: {} } }, state, actions];
     return [E('entity'), ATTR, T('label'), T('text'), T('map'),
       { type: 'grid', name: '', schema: [T('unit'), { name: 'decimals', selector: { number: { min: 0, max: 3, mode: 'box' } } }] },
       { name: 'since', selector: { boolean: {} } },
-      { type: 'grid', name: '', schema: [SEL('size', OPT(['text', 'hero'])), SEL('align', OPT(['center', 'left']))] },
+      { type: 'grid', name: '', schema: [SEL('size', OPT(['text', 'hero'])), SEL('align', OPT(['left', 'center', 'right']))] },
       { name: 'icon', selector: { icon: {} } }, state, actions];
   }
   static getConfigForm() { return form(MiesPiece.schema(false), { attribute: 'Brightness and volume level show as a percentage', label: 'Empty = the entity name' }); }
@@ -184,12 +187,12 @@ class MiesPiece extends MiesBase {
     if (warn && c.warn_text) text = c.warn_text;
     const led = warn ? '' : this._led(st);
     const sel = !warn && inList(c.selected_when, st);
-    const left = c.align === 'left';
+    const al = ['left', 'right'].includes(c.align) ? c.align : '';
     const label = c.label || (!key && ent ? ent.attributes.friendly_name || '' : '');   // a reading with no label takes the entity name
     const icon = c.icon ? `<ha-icon icon="${esc(c.icon)}"></ha-icon>` : '';
     const body = (icon ? `<div class="tx">${icon}</div>` : '')
       + (label ? `<div class="lab">${esc(label)}</div>` : '') + (text !== '' ? `<div class="tx ${c.size === 'hero' ? 'hero' : ''}">${esc(text)}</div>` : '');
-    this.shadowRoot.innerHTML = `${this._style()}<${key ? 'button' : 'div'} class="p ${key ? 'key' : ''} ${left ? 'left' : ''} ${warn ? 'warn' : ''} ${sel ? 'sel' : ''}">${led ? `<div class="led c-${led}"></div>` : ''}${body}</${key ? 'button' : 'div'}>`;
+    this.shadowRoot.innerHTML = `${this._style()}<${key ? 'button' : 'div'} class="p ${key ? 'key' : ''} ${al} ${warn ? 'warn' : ''} ${sel ? 'sel' : ''}">${led ? `<div class="led c-${led}"></div>` : ''}${body}</${key ? 'button' : 'div'}>`;
     const el = this.shadowRoot.querySelector('.p');
     if (key || c.tap_action || c.entity) { el.style.cursor = 'pointer'; this._bind(el); }
   }
@@ -202,7 +205,7 @@ class MiesKey extends MiesPiece {
   get _key() { return true; }
   static getStubConfig() { return { label: 'Key' }; }
   static getConfigForm() { return form(MiesPiece.schema(true)); }
-  setConfig(c) { const { attribute, unit, decimals, since, size, align, hold_action, ...rest } = c; super.setConfig(rest); }
+  setConfig(c) { const { attribute, unit, decimals, since, size, hold_action, ...rest } = c; super.setConfig(rest); }
   getGridOptions() { return { columns: 4, rows: 1, min_columns: 2, min_rows: 1 }; }
 }
 
@@ -447,23 +450,26 @@ class MiesList extends MiesBase {
     const NUM = n => ({ name: n, selector: { number: { mode: 'box', step: 'any' } } });
     return form([
       { name: 'source', selector: { select: { mode: 'dropdown', options: [{ value: 'entities', label: 'Entities I pick' }, { value: 'battery', label: 'Batteries (found by itself)' }, { value: 'attribute', label: 'A list in an attribute' }] } } },
-      { type: 'expandable', name: '', title: 'Entities I pick', expanded: true, schema: [{ name: 'entities', selector: { entity: { multiple: true } } }, T('map'), NUM('decimals'), T('warn_when'),
+      { type: 'expandable', name: '', title: 'Entities I pick', expanded: true, schema: [{ name: 'entities', selector: { entity: { multiple: true } } }, T('names'), T('strip'), T('map'), NUM('decimals'), T('warn_when'),
         { name: 'tap', selector: { select: { mode: 'dropdown', options: [{ value: 'more-info', label: 'More info' }, { value: 'toggle', label: 'Toggle' }, { value: 'none', label: 'Nothing' }] } } }] },
       { type: 'expandable', name: '', title: 'Batteries', schema: [T('device_class'), NUM('below'), NUM('rows')] },
       { type: 'expandable', name: '', title: 'A list in an attribute', schema: [E('entity'), { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } }] },
+      { type: 'grid', name: '', schema: [{ name: 'columns', selector: { number: { min: 1, max: 4, mode: 'box' } } }, SEL('align', OPT(['left', 'center', 'right']))] },
       T('empty')],
-    { map: 'on=Open, off=Closed', decimals: 'Empty = as the entity reports it', device_class: 'Default: battery', below: 'Only rows below this number. Empty = all', rows: 'Most rows shown, default 10', warn_when: 'Comma list or numbers, e.g. on, <15. Batteries default: <15. Applies to every source except an attribute list', empty: 'Shown when there is nothing to list. Default: All good', attribute: 'A list of names, or of items with name and area' },
-    { source: 'What to list', entities: 'Entities', map: 'Rename states', decimals: 'Decimals', device_class: 'Device class', below: 'Only below', rows: 'Rows', warn_when: 'Warning (red) when value is', tap: 'Tap on a row', entity: 'Entity', attribute: 'Attribute', empty: 'Text when empty' });
+    { names: 'Short names in the order of the entities, e.g. Living, Kitchen. An empty slot keeps the name', strip: 'Text cut out of every name, e.g. Valves open', columns: 'Entities side by side. Default 1', map: 'on=Open, off=Closed', decimals: 'Empty = as the entity reports it', device_class: 'Default: battery', below: 'Only rows below this number. Empty = all', rows: 'Most rows shown, default 10', warn_when: 'Comma list or numbers, e.g. on, <15. Batteries default: <15. Applies to every source except an attribute list', empty: 'Shown when there is nothing to list. Default: All good', attribute: 'A list of names, or of items with name and area' },
+    { source: 'What to list', entities: 'Entities', names: 'Names', strip: 'Remove from names', columns: 'Columns (side by side)', map: 'Rename states', decimals: 'Decimals', device_class: 'Device class', below: 'Only below', rows: 'Rows', warn_when: 'Warning (red) when value is', tap: 'Tap on a row', entity: 'Entity', attribute: 'Attribute', empty: 'Text when empty' });
   }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
   _rows() {
     const c = this._c, h = this._h; if (!c || !h) return [];
     if (!c.source || c.source === 'entities') {
       const dec = parseInt(c.decimals);
-      return (Array.isArray(c.entities) ? c.entities : []).map(id => h.states[id] ? { id, e: h.states[id] } : null).filter(Boolean).map(r => {
+      const nm = String(c.names ?? '').split(',').map(x => x.trim()), cut = String(c.strip ?? '').trim();
+      return (Array.isArray(c.entities) ? c.entities : []).map((id, i) => h.states[id] ? { id, e: h.states[id], nm: nm[i] } : null).filter(Boolean).map(r => {
         const st = r.e.state, num = parseFloat(st), u = r.e.attributes.unit_of_measurement, m = lookup(c.map, st);
         const txt = m ?? (!isNaN(num) && !isNaN(dec) ? num.toFixed(dec) : (st === 'unavailable' || st === 'unknown' ? st : st));
-        return { id: r.id, name: r.e.attributes.friendly_name || r.id, value: txt + (m === undefined && u ? ' ' + u : ''), n: st };
+        const fn = r.e.attributes.friendly_name || r.id;
+        return { id: r.id, name: r.nm || (cut ? fn.split(cut).join('').replace(/\s+/g, ' ').trim() || fn : fn), value: txt + (m === undefined && u ? ' ' + u : ''), n: st };
       });
     }
     if (c.source === 'attribute') {
@@ -479,17 +485,18 @@ class MiesList extends MiesBase {
   _render() {
     const c = this._c; if (!c || !this._h) return;
     const all = this._rows(), max = (!c.source || c.source === 'entities') ? Infinity : Math.max(1, parseInt(c.rows) || 10), shown = all.slice(0, max), warn = c.warn_when === undefined || c.warn_when === '' ? (c.source === 'battery' ? '<15' : '') : c.warn_when, tap = c.tap || 'more-info';
+    const cols = Math.max(1, Math.min(4, parseInt(c.columns) || 1)), al = ['center', 'right'].includes(c.align) ? c.align : 'left', cc = cols > 1 ? ' c' : '';
     const body = shown.length ? shown.map((r, i) => {
       const w = r.id && r.n !== undefined && inList(warn, String(r.n)), inner = `<span class="a">${esc(r.name)}</span>` + (r.value !== undefined ? `<span class="v">${esc(r.value)}</span>` : r.side ? `<span class="b">${esc(r.side)}</span>` : '');
-      return r.id && tap !== 'none' ? `<button class="li ${w ? 'warn' : ''}" data-i="${i}">${inner}</button>` : `<div class="li ${w ? 'warn' : ''}">${inner}</div>`;
+      return r.id && tap !== 'none' ? `<button class="li${cc} ${w ? 'warn' : ''}" data-i="${i}">${inner}</button>` : `<div class="li${cc} ${w ? 'warn' : ''}">${inner}</div>`;
     }).join('') + (all.length > shown.length ? `<div class="li more">+${all.length - shown.length} more</div>` : '') : `<div class="li none">${esc(c.empty || 'All good')}</div>`;
-    this.shadowRoot.innerHTML = `${this._style()}<div class="ls">${body}</div>`;
+    this.shadowRoot.innerHTML = `${this._style()}<div class="ls ${al}" style="--n:${cols}">${body}</div>`;
     this.shadowRoot.querySelectorAll('button.li').forEach(b => b.onclick = () => this._do({ action: tap }, shown[+b.dataset.i].id));
   }
 }
 
 /* ---------- panel ---------- */
-// The panel reuses HA's own stack editor (add / edit / move cards tabs), so every nested card stays editable in the visual editor, and adds a width and height field per card.
+// The panel reuses HA's own stack editor (add / edit / move cards tabs), so every nested card stays editable in the visual editor. A card's width in the panel is a field in that card's own editor.
 // HA loads that editor lazily, and in a fresh browser nothing has asked for it yet. Building a stack card through the card helpers makes HA load it.
 const stackEditorEl = async () => {
   const wait = (name, ms) => Promise.race([customElements.whenDefined(name), new Promise(r => setTimeout(r, ms))]);
@@ -513,25 +520,6 @@ class MiesPanelEditor extends HTMLElement {
     if (!this._c) return;
     if (this._failed && !this._msg) { this._msg = document.createElement('p'); this._msg.textContent = "Home Assistant's card list editor did not load. Reload the page, or use the code editor."; this.appendChild(this._msg); }
     if (this._ed) this._ed.setConfig({ type: 'vertical-stack', cards: this._c.cards || [] });
-    this._sizes();
-  }
-  // One row per card: width in columns (of 12) and height in rows. Empty = the card's own size. Stored in the card's own grid_options.
-  _sizes() {
-    const cards = this._c.cards || [], key = cards.map((c, i) => cardName(c, i)).join('|');
-    if (!this._f) {
-      const f = this._f = document.createElement('ha-form'); f.style.display = 'block'; f.style.marginTop = '16px';
-      f.computeLabel = s => { const i = parseInt(s.name.slice(1)), n = cardName((this._c.cards || [])[i] || {}, i); return `${i + 1} \u00b7 ${n} \u2013 ${s.name[0] === 'c' ? 'columns' : 'rows'}`; };
-      f.addEventListener('value-changed', ev => {
-        ev.stopPropagation(); const v = ev.detail.value || {}, cs = (this._c.cards || []).map(c => ({ ...c, grid_options: { ...(c.grid_options || {}) } })); let hit = false;
-        cs.forEach((c, i) => [['c', 'columns'], ['r', 'rows']].forEach(([p, k]) => { const nv = v[p + i], ov = c.grid_options[k]; if (nv === undefined || nv === '' || nv === null) { if (typeof ov === 'number') { delete c.grid_options[k]; hit = true; } } else if (+nv !== ov) { c.grid_options[k] = +nv; hit = true; } }));
-        if (!hit) return; cs.forEach(c => { if (!Object.keys(c.grid_options).length) delete c.grid_options; });
-        this._emit({ ...this._c, cards: cs }); if (this._ed) this._ed.setConfig({ type: 'vertical-stack', cards: cs });
-      });
-      this.appendChild(f);
-    }
-    if (key !== this._key) { this._key = key; const N = max => ({ number: { min: 1, max, mode: 'box' } }); this._f.schema = cards.map((c, i) => ({ type: 'grid', name: '', schema: [{ name: 'c' + i, selector: N(12) }, { name: 'r' + i, selector: N(12) }] })); }
-    const d = {}; cards.forEach((c, i) => { const g = c.grid_options || {}; if (typeof g.columns === 'number') d['c' + i] = g.columns; if (typeof g.rows === 'number') d['r' + i] = g.rows; });
-    this._f.hass = this._hass; this._f.data = d; this._f.style.display = cards.length ? 'block' : 'none';
   }
 }
 
