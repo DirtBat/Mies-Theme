@@ -58,7 +58,7 @@ const CSS = `
 .pn{background:var(--k-panel);padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
 .pn .ttl{height:56px;flex:none}
 .pn .body{display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
-.pn .c{min-width:0;display:block}.pn .c>*{display:block;height:100%}
+.pn .c{min-width:0;display:grid}.pn .c>*{display:block;min-width:0;min-height:0}
 .pn .none{min-height:56px;display:flex;align-items:center;justify-content:center}
 .ls{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:2px 8px;font-family:var(--primary-font-family,Futura,Jost,sans-serif);color:var(--k-ink)}
 .li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding:0 16px;font-size:calc(18px*var(--s));text-align:left;background:transparent;border:0;font-family:inherit;color:inherit;width:100%}
@@ -450,22 +450,22 @@ class MiesList extends MiesBase {
     const NUM = n => ({ name: n, selector: { number: { mode: 'box', step: 'any' } } });
     return form([
       { name: 'source', selector: { select: { mode: 'dropdown', options: [{ value: 'entities', label: 'Entities I pick' }, { value: 'battery', label: 'Batteries (found by itself)' }, { value: 'attribute', label: 'A list in an attribute' }] } } },
-      { type: 'expandable', name: '', title: 'Entities I pick', expanded: true, schema: [{ name: 'entities', selector: { entity: { multiple: true } } }, T('names'), T('strip'), T('map'), NUM('decimals'), T('warn_when'),
+      { type: 'expandable', name: '', title: 'Entities I pick', expanded: true, schema: [{ name: 'entities', selector: { object: { multiple: true, label_field: 'entity', description_field: 'name', fields: { entity: { required: true, selector: { entity: {} } }, name: { selector: { text: {} } } } } } }, T('strip'), T('map'), NUM('decimals'), T('warn_when'),
         { name: 'tap', selector: { select: { mode: 'dropdown', options: [{ value: 'more-info', label: 'More info' }, { value: 'toggle', label: 'Toggle' }, { value: 'none', label: 'Nothing' }] } } }] },
       { type: 'expandable', name: '', title: 'Batteries', schema: [T('device_class'), NUM('below'), NUM('rows')] },
       { type: 'expandable', name: '', title: 'A list in an attribute', schema: [E('entity'), { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } }] },
       { type: 'grid', name: '', schema: [{ name: 'columns', selector: { number: { min: 1, max: 4, mode: 'box' } } }, SEL('align', OPT(['left', 'center', 'right']))] },
       T('empty')],
-    { names: 'Short names in the order of the entities, e.g. Living, Kitchen. An empty slot keeps the name', strip: 'Text cut out of every name, e.g. Valves open', columns: 'Entities side by side. Default 1', map: 'on=Open, off=Closed', decimals: 'Empty = as the entity reports it', device_class: 'Default: battery', below: 'Only rows below this number. Empty = all', rows: 'Most rows shown, default 10', warn_when: 'Comma list or numbers, e.g. on, <15. Batteries default: <15. Applies to every source except an attribute list', empty: 'Shown when there is nothing to list. Default: All good', attribute: 'A list of names, or of items with name and area' },
-    { source: 'What to list', entities: 'Entities', names: 'Names', strip: 'Remove from names', columns: 'Columns (side by side)', map: 'Rename states', decimals: 'Decimals', device_class: 'Device class', below: 'Only below', rows: 'Rows', warn_when: 'Warning (red) when value is', tap: 'Tap on a row', entity: 'Entity', attribute: 'Attribute', empty: 'Text when empty' });
+    { entities: 'Each row: an entity and, if you like, its own name (v.1, v.2)', strip: 'Text cut out of every name, e.g. Valves open', columns: 'Entities side by side. Default 1', map: 'on=Open, off=Closed', decimals: 'Empty = as the entity reports it', device_class: 'Default: battery', below: 'Only rows below this number. Empty = all', rows: 'Most rows shown, default 10', warn_when: 'Comma list or numbers, e.g. on, <15. Batteries default: <15. Applies to every source except an attribute list', empty: 'Shown when there is nothing to list. Default: All good', attribute: 'A list of names, or of items with name and area' },
+    { source: 'What to list', entities: 'Entities', strip: 'Remove from names', columns: 'Columns (side by side)', map: 'Rename states', decimals: 'Decimals', device_class: 'Device class', below: 'Only below', rows: 'Rows', warn_when: 'Warning (red) when value is', tap: 'Tap on a row', entity: 'Entity', attribute: 'Attribute', empty: 'Text when empty' });
   }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
   _rows() {
     const c = this._c, h = this._h; if (!c || !h) return [];
     if (!c.source || c.source === 'entities') {
       const dec = parseInt(c.decimals);
-      const nm = String(c.names ?? '').split(',').map(x => x.trim()), cut = String(c.strip ?? '').trim();
-      return (Array.isArray(c.entities) ? c.entities : []).map((id, i) => h.states[id] ? { id, e: h.states[id], nm: nm[i] } : null).filter(Boolean).map(r => {
+      const cut = String(c.strip ?? '').trim();
+      return (Array.isArray(c.entities) ? c.entities : []).map(x => typeof x === 'string' ? { entity: x } : x || {}).map(x => h.states[x.entity] ? { id: x.entity, e: h.states[x.entity], nm: String(x.name ?? '').trim() } : null).filter(Boolean).map(r => {
         const st = r.e.state, num = parseFloat(st), u = r.e.attributes.unit_of_measurement, m = lookup(c.map, st);
         const txt = m ?? (!isNaN(num) && !isNaN(dec) ? num.toFixed(dec) : (st === 'unavailable' || st === 'unknown' ? st : st));
         const fn = r.e.attributes.friendly_name || r.id;
