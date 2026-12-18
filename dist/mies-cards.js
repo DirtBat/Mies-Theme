@@ -8,11 +8,12 @@
  * mies-keypad   code entry for an alarm panel: display and 12 keys
  * mies-title    section title with a 1px rule
  * mies-list     rows: low batteries, or a list a sensor keeps (offline devices)
+ * mies-graph    history as thin lines, no grid, ruler ticks
  * mies-panel    a panel that holds other cards
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.5.2';
+const VERSION = '0.6.0';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -564,7 +565,68 @@ class MiesPanel extends MiesBase {
   }
 }
 
-const REG = [['mies-reading', MiesReading, 'Mies reading', 'Information: label over text, LED when on'], ['mies-key', MiesKey, 'Mies key', 'Action: a square key'], ['mies-round', MiesRound, 'Mies round key', 'Action: a 56 px round key with an icon or short text'], ['mies-scale', MiesScale, 'Mies scale', 'Read-only scale with marker and target'], ['mies-keypad', MiesKeypad, 'Mies keypad', 'Code entry for an alarm panel'], ['mies-title', MiesTitle, 'Mies title', 'Section title with a rule'], ['mies-list', MiesList, 'Mies list', 'Low batteries, or a list kept in a sensor attribute'], ['mies-panel', MiesPanel, 'Mies panel', 'A panel that holds other cards, each with its own width'], ['mies-playing', MiesPlaying, 'Mies playing', 'The cover of what Music Assistant plays'], ['mies-shelf', MiesShelf, 'Mies shelf', 'Favourites from Music Assistant as cover tiles']];
+
+/* ---------- graph ---------- */
+// History as thin lines, no grid. Entities with the same unit share a chart; each chart's baseline is a ruler with a tick every few hours.
+const GRAPH_CSS = `.g{padding:0 16px 8px}.g .grp{padding:8px 0 4px}
+.g .lg{display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:8px}.g .it{min-width:0}.g .it .lab{display:flex;align-items:center;gap:8px}.g .smp{width:16px;height:0;border-top:2px solid var(--k-ink);flex:none}
+.g .smp.s1{border-top-color:var(--k-dim)}.g .smp.s2{border-top-style:dashed}.g .smp.s3{border-top-style:dashed;border-top-color:var(--k-dim)}
+.g .ch{display:grid;grid-template-columns:36px 1fr;column-gap:8px}.g .ya{display:flex;flex-direction:column;justify-content:space-between;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);text-align:left;padding:0}
+.g svg{display:block;width:100%;overflow:visible}.g .ln{fill:none;stroke:var(--k-ink);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.g .ln.s1{stroke:var(--k-dim)}.g .ln.s2{stroke-dasharray:6 4}.g .ln.s3{stroke:var(--k-dim);stroke-dasharray:6 4}
+.g .base{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}.g .tk{stroke:var(--k-dim);stroke-width:1;vector-effect:non-scaling-stroke}
+.g .xa{display:flex;justify-content:space-between;margin-left:44px;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);padding-top:4px}.g .none{color:var(--k-dim)}`;
+class MiesGraph extends MiesBase {
+  static getStubConfig() { return { hours: 24, entities: [] }; }
+  static getConfigForm() {
+    return form([
+      { name: 'entities', selector: { object: { multiple: true, label_field: 'entity', description_field: 'name', fields: { entity: { required: true, selector: { entity: {} } }, name: { selector: { text: {} } } } } } },
+      { type: 'grid', name: '', schema: [{ name: 'hours', selector: { number: { min: 1, max: 720, mode: 'box' } } }, { name: 'rows', selector: { number: { min: 1, max: 8, mode: 'box' } } }] }],
+    { entities: 'Entities with the same unit share a chart. Each row: an entity and, if you like, its own name', hours: 'Hours shown. Default 24', rows: 'Height of each chart in rows of 56 px. Default 2' },
+    { entities: 'Entities', hours: 'Hours to show', rows: 'Chart height (rows)' });
+  }
+  getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
+  getCardSize() { return 4; }
+  setConfig(c) { this._c = { ...c }; this._data = null; this._ent = (Array.isArray(c.entities) ? c.entities : []).map(x => typeof x === 'string' ? { entity: x } : x || {}).filter(x => x.entity); this._render(); this._load(); }
+  set hass(h) { const first = !this._h; this._h = h; if (first) this._load(); const sig = this._ent.map(x => h.states[x.entity] ? h.states[x.entity].state : '').join('|'); if (sig !== this._sig) { this._sig = sig; this._render(); } }
+  connectedCallback() { this._t = setInterval(() => this._load(), 300000); }
+  disconnectedCallback() { clearInterval(this._t); }
+  async _load() {
+    const h = this._h, c = this._c; if (!h || !c || !this._ent.length) return;
+    const hours = Math.max(1, +c.hours || 24), end = new Date(), start = new Date(end - hours * 3600e3), tok = this._ltok = {};
+    try {
+      const r = await h.callWS({ type: 'history/history_during_period', start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: this._ent.map(x => x.entity), minimal_response: true, no_attributes: true, significant_changes_only: false });
+      if (tok !== this._ltok) return;
+      const B = 160, span = end - start, out = {};
+      for (const id of Object.keys(r || {})) {
+        const sum = new Array(B).fill(0), cnt = new Array(B).fill(0);
+        for (const e of r[id]) { const v = parseFloat(e.s ?? e.state), t = e.lu ? e.lu * 1000 : Date.parse(e.last_updated || e.last_changed); if (isNaN(v) || isNaN(t)) continue; const b = Math.min(B - 1, Math.max(0, Math.floor((t - start) / span * B))); sum[b] += v; cnt[b]++; }
+        out[id] = sum.map((x, i) => cnt[i] ? [i / (B - 1), x / cnt[i]] : null).filter(Boolean);
+      }
+      this._data = out; this._render();
+    } catch (e) { console.warn('mies-graph: no history', e); }
+  }
+  _render() {
+    const c = this._c, h = this._h; if (!c) return;
+    const hours = Math.max(1, +c.hours || 24), H = Math.max(1, +c.rows || 2) * 56 + (Math.max(1, +c.rows || 2) - 1) * 8;
+    const groups = {}; this._ent.forEach(x => { const st = h && h.states[x.entity], u = (st && st.attributes.unit_of_measurement) || ''; (groups[u] = groups[u] || []).push({ ...x, st }); });
+    const step = [1, 2, 3, 6, 12, 24, 48, 168].find(s => hours / s <= 8) || 168;
+    const fmt = n => { const a = Math.abs(n); return (Math.round(n * (a < 10 ? 10 : 1)) / (a < 10 ? 10 : 1)).toLocaleString(h && h.locale && h.locale.language); };
+    const body = Object.entries(groups).map(([u, items]) => {
+      const pts = items.map(i => (this._data && this._data[i.entity]) || []), all = pts.flat().map(p => p[1]);
+      let lo = Math.min(...all), hi = Math.max(...all); if (!all.length) { lo = 0; hi = 1; } if (hi - lo < 1e-9) { lo -= .5; hi += .5; }
+      const Y = v => 100 - (v - lo) / (hi - lo) * 100;
+      const paths = pts.map((p, k) => p.length > 1 ? `<polyline class="ln s${k % 4}" points="${p.map(q => `${(q[0] * 100).toFixed(2)},${Y(q[1]).toFixed(2)}`).join(' ')}"/>` : '').join('');
+      const ticks = []; for (let t = 0; t <= hours; t += step) ticks.push(1 - t / hours);
+      const tk = ticks.map(x => `<line class="tk" x1="${(x * 100).toFixed(2)}" x2="${(x * 100).toFixed(2)}" y1="100" y2="${(100 - 800 / H).toFixed(2)}"/>`).join('');
+      const lg = items.map((i, k) => { const nm = String(i.name || (i.st && i.st.attributes.friendly_name) || i.entity).trim(), v = i.st ? i.st.state : '\u2013', num = parseFloat(v); return `<div class="it"><div class="lab"><span class="smp s${k % 4}"></span>${esc(nm)}</div><div class="tx">${esc(!isNaN(num) ? fmt(num) : v)}${u ? ' ' + esc(u) : ''}</div></div>`; }).join('');
+      return `<div class="grp"><div class="lg">${lg}</div><div class="ch" style="height:${H}px"><div class="ya"><span>${all.length ? esc(fmt(hi)) : ''}</span><span>${all.length ? esc(fmt(lo)) : ''}</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" height="${H}">${paths}<line class="base" x1="0" x2="100" y1="100" y2="100"/>${tk}</svg></div></div>`;
+    }).join('');
+    const lab = hours % 24 === 0 && hours >= 48 ? `\u2212${hours / 24} d` : `\u2212${hours} h`;
+    this.shadowRoot.innerHTML = `${this._style()}<style>${GRAPH_CSS}</style><div class="g">${body || '<div class="none lab">No entities</div>'}${body ? `<div class="xa"><span>${lab}</span><span>now</span></div>` : ''}</div>`;
+  }
+}
+
+const REG = [['mies-reading', MiesReading, 'Mies reading', 'Information: label over text, LED when on'], ['mies-key', MiesKey, 'Mies key', 'Action: a square key'], ['mies-round', MiesRound, 'Mies round key', 'Action: a 56 px round key with an icon or short text'], ['mies-scale', MiesScale, 'Mies scale', 'Read-only scale with marker and target'], ['mies-keypad', MiesKeypad, 'Mies keypad', 'Code entry for an alarm panel'], ['mies-title', MiesTitle, 'Mies title', 'Section title with a rule'], ['mies-list', MiesList, 'Mies list', 'Low batteries, or a list kept in a sensor attribute'], ['mies-panel', MiesPanel, 'Mies panel', 'A panel that holds other cards, each with its own width'], ['mies-playing', MiesPlaying, 'Mies playing', 'The cover of what Music Assistant plays'], ['mies-shelf', MiesShelf, 'Mies shelf', 'Favourites from Music Assistant as cover tiles'], ['mies-graph', MiesGraph, 'Mies graph', 'History as thin lines, no grid']];
 if (!customElements.get('mies-panel-editor')) customElements.define('mies-panel-editor', MiesPanelEditor);
 window.customCards = window.customCards || [];
 for (const [tag, cls, name, description] of REG) { if (!customElements.get(tag)) customElements.define(tag, cls); window.customCards.push({ type: tag, name, description, preview: true }); }
