@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -567,21 +567,33 @@ class MiesPanel extends MiesBase {
 
 
 /* ---------- graph ---------- */
-// History as thin lines, no grid. Entities with the same unit share a chart; each chart's baseline is a ruler with a tick every few hours.
-const GRAPH_CSS = `.g{padding:0 16px 8px}.g .grp{padding:8px 0 4px}
-.g .lg{display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:8px}.g .it{min-width:0}.g .it .lab{display:flex;align-items:center;gap:8px}.g .smp{width:16px;height:0;border-top:2px solid var(--k-ink);flex:none}
-.g .smp.s1{border-top-color:var(--k-dim)}.g .smp.s2{border-top-style:dashed}.g .smp.s3{border-top-style:dashed;border-top-color:var(--k-dim)}
-.g .ch{display:grid;grid-template-columns:36px 1fr;column-gap:8px}.g .ya{display:flex;flex-direction:column;justify-content:space-between;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);text-align:left;padding:0}
-.g svg{display:block;width:100%;overflow:visible}.g .ln{fill:none;stroke:var(--k-ink);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.g .ln.s1{stroke:var(--k-dim)}.g .ln.s2{stroke-dasharray:6 4}.g .ln.s3{stroke:var(--k-dim);stroke-dasharray:6 4}
-.g .base{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}.g .tk{stroke:var(--k-dim);stroke-width:1;vector-effect:non-scaling-stroke}
-.g .xa{display:flex;justify-content:space-between;margin-left:44px;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);padding-top:4px}.g .none{color:var(--k-dim)}`;
+// History as thin smooth lines, no grid. Entities with the same unit share a chart. Each chart has a ruler baseline (ticks below), its time ends, then its legend below it.
+const GCOL = { blue: 'var(--mies-led-blue,#2f6fa8)', orange: 'var(--mies-led-orange,#b4601f)', green: 'var(--mies-led-green,#4f7a4d)', red: 'var(--mies-led-red,#a63d32)', ink: 'var(--k-ink)', grey: 'var(--k-dim)' };
+const GORDER = ['blue', 'orange', 'green', 'red'];
+const GRAPH_CSS = `.g{background:var(--k-panel);padding:8px 16px 16px}.g .grp{padding-top:32px}.g .grp:first-child{padding-top:8px}
+.g .ch{padding-bottom:10px}.g svg{display:block;width:100%;overflow:visible}.g .ln{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.g .base{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}.g .tk{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}
+.g .xa{display:flex;justify-content:space-between;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim)}
+.g .lg{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:12px}.g .it{min-width:0}.g .it .lab{display:flex;align-items:center;gap:8px}.g .smp{width:16px;height:0;border-top:2px solid;flex:none}.g .none{color:var(--k-dim)}`;
+// Monotone cubic through the points: smooth, and never overshoots the data.
+const smoothPath = P => {
+  const n = P.length; if (n < 2) return '';
+  const dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = P[i + 1][0] - P[i][0] || 1e-6; m[i] = (P[i + 1][1] - P[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2]; for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) { if (m[i] === 0) { t[i] = t[i + 1] = 0; continue; } const a = t[i] / m[i], b = t[i + 1] / m[i], q = a * a + b * b; if (q > 9) { const k = 3 / Math.sqrt(q); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; } }
+  let d = `M${P[0][0].toFixed(2)},${P[0][1].toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) { const h3 = dx[i] / 3; d += `C${(P[i][0] + h3).toFixed(2)},${(P[i][1] + t[i] * h3).toFixed(2)} ${(P[i + 1][0] - h3).toFixed(2)},${(P[i + 1][1] - t[i + 1] * h3).toFixed(2)} ${P[i + 1][0].toFixed(2)},${P[i + 1][1].toFixed(2)}`; }
+  return d;
+};
 class MiesGraph extends MiesBase {
   static getStubConfig() { return { hours: 24, entities: [] }; }
   static getConfigForm() {
+    const N = { number: { mode: 'box', step: 'any' } };
     return form([
-      { name: 'entities', selector: { object: { multiple: true, label_field: 'entity', description_field: 'name', fields: { entity: { required: true, selector: { entity: {} } }, name: { selector: { text: {} } } } } } },
+      { name: 'entities', selector: { object: { multiple: true, label_field: 'entity', description_field: 'name', fields: { entity: { required: true, selector: { entity: {} } }, name: { selector: { text: {} } }, color: { selector: { select: { mode: 'dropdown', options: Object.keys(GCOL) } } }, min: { selector: N }, max: { selector: N } } } } },
       { type: 'grid', name: '', schema: [{ name: 'hours', selector: { number: { min: 1, max: 720, mode: 'box' } } }, { name: 'rows', selector: { number: { min: 1, max: 8, mode: 'box' } } }] }],
-    { entities: 'Entities with the same unit share a chart. Each row: an entity and, if you like, its own name', hours: 'Hours shown. Default 24', rows: 'Height of each chart in rows of 56 px. Default 2' },
+    { entities: 'Entities with the same unit share a chart. Each row: entity, name, colour (blue, orange, green, red, ink, grey) and the chart range. Range: min default 0 (or the lowest value if below 0), max default the highest value', hours: 'Hours shown. Default 24', rows: 'Height of each chart in rows of 56 px. Default 2' },
     { entities: 'Entities', hours: 'Hours to show', rows: 'Chart height (rows)' });
   }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
@@ -596,33 +608,36 @@ class MiesGraph extends MiesBase {
     try {
       const r = await h.callWS({ type: 'history/history_during_period', start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: this._ent.map(x => x.entity), minimal_response: true, no_attributes: true, significant_changes_only: false });
       if (tok !== this._ltok) return;
-      const B = 160, span = end - start, out = {};
+      const B = 96, span = end - start, out = {};
       for (const id of Object.keys(r || {})) {
         const sum = new Array(B).fill(0), cnt = new Array(B).fill(0);
         for (const e of r[id]) { const v = parseFloat(e.s ?? e.state), t = e.lu ? e.lu * 1000 : Date.parse(e.last_updated || e.last_changed); if (isNaN(v) || isNaN(t)) continue; const b = Math.min(B - 1, Math.max(0, Math.floor((t - start) / span * B))); sum[b] += v; cnt[b]++; }
-        out[id] = sum.map((x, i) => cnt[i] ? [i / (B - 1), x / cnt[i]] : null).filter(Boolean);
+        const raw = sum.map((x, i) => cnt[i] ? [i / (B - 1), x / cnt[i]] : null).filter(Boolean);
+        out[id] = raw.map((p, i) => { const a = raw[Math.max(0, i - 1)][1], z = raw[Math.min(raw.length - 1, i + 1)][1]; return [p[0], (a + p[1] + z) / 3]; });
       }
       this._data = out; this._render();
     } catch (e) { console.warn('mies-graph: no history', e); }
   }
   _render() {
     const c = this._c, h = this._h; if (!c) return;
-    const hours = Math.max(1, +c.hours || 24), H = Math.max(1, +c.rows || 2) * 56 + (Math.max(1, +c.rows || 2) - 1) * 8;
+    const hours = Math.max(1, +c.hours || 24), rws = Math.max(1, +c.rows || 2), H = rws * 56 + (rws - 1) * 8;
     const groups = {}; this._ent.forEach(x => { const st = h && h.states[x.entity], u = (st && st.attributes.unit_of_measurement) || ''; (groups[u] = groups[u] || []).push({ ...x, st }); });
     const step = [1, 2, 3, 6, 12, 24, 48, 168].find(s => hours / s <= 8) || 168;
-    const fmt = n => { const a = Math.abs(n); return (Math.round(n * (a < 10 ? 10 : 1)) / (a < 10 ? 10 : 1)).toLocaleString(h && h.locale && h.locale.language); };
-    const body = Object.entries(groups).map(([u, items]) => {
-      const pts = items.map(i => (this._data && this._data[i.entity]) || []), all = pts.flat().map(p => p[1]);
-      let lo = Math.min(...all), hi = Math.max(...all); if (!all.length) { lo = 0; hi = 1; } if (hi - lo < 1e-9) { lo -= .5; hi += .5; }
-      const Y = v => 100 - (v - lo) / (hi - lo) * 100;
-      const paths = pts.map((p, k) => p.length > 1 ? `<polyline class="ln s${k % 4}" points="${p.map(q => `${(q[0] * 100).toFixed(2)},${Y(q[1]).toFixed(2)}`).join(' ')}"/>` : '').join('');
-      const ticks = []; for (let t = 0; t <= hours; t += step) ticks.push(1 - t / hours);
-      const tk = ticks.map(x => `<line class="tk" x1="${(x * 100).toFixed(2)}" x2="${(x * 100).toFixed(2)}" y1="100" y2="${(100 - 800 / H).toFixed(2)}"/>`).join('');
-      const lg = items.map((i, k) => { const nm = String(i.name || (i.st && i.st.attributes.friendly_name) || i.entity).trim(), v = i.st ? i.st.state : '\u2013', num = parseFloat(v); return `<div class="it"><div class="lab"><span class="smp s${k % 4}"></span>${esc(nm)}</div><div class="tx">${esc(!isNaN(num) ? fmt(num) : v)}${u ? ' ' + esc(u) : ''}</div></div>`; }).join('');
-      return `<div class="grp"><div class="lg">${lg}</div><div class="ch" style="height:${H}px"><div class="ya"><span>${all.length ? esc(fmt(hi)) : ''}</span><span>${all.length ? esc(fmt(lo)) : ''}</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" height="${H}">${paths}<line class="base" x1="0" x2="100" y1="100" y2="100"/>${tk}</svg></div></div>`;
-    }).join('');
+    const fmt = n => { const a = Math.abs(n), k = a < 10 ? 10 : 1; return (Math.round(n * k) / k).toLocaleString(h && h.locale && h.locale.language); };
     const lab = hours % 24 === 0 && hours >= 48 ? `\u2212${hours / 24} d` : `\u2212${hours} h`;
-    this.shadowRoot.innerHTML = `${this._style()}<style>${GRAPH_CSS}</style><div class="g">${body || '<div class="none lab">No entities</div>'}${body ? `<div class="xa"><span>${lab}</span><span>now</span></div>` : ''}</div>`;
+    const body = Object.entries(groups).map(([u, items]) => {
+      const pts = items.map(i => (this._data && this._data[i.entity]) || []), all = pts.flat().map(p => p[1]), num = k => items.map(i => i[k]).filter(v => v !== undefined && v !== '' && !isNaN(+v)).map(Number);
+      let lo = num('min').length ? Math.min(...num('min')) : all.length ? Math.min(0, ...all) : 0, hi = num('max').length ? Math.max(...num('max')) : all.length ? Math.max(...all) : 1;
+      if (hi <= lo) hi = lo + 1;
+      const Y = v => Math.max(0, Math.min(100, 100 - (v - lo) / (hi - lo) * 100));
+      const colOf = (i, k) => GCOL[String(i.color || '').toLowerCase()] || GCOL[GORDER[k % GORDER.length]];
+      const paths = pts.map((p, k) => p.length > 1 ? `<path class="ln" style="stroke:${colOf(items[k], k)}" d="${smoothPath(p.map(q => [q[0] * 100, Y(q[1])]))}"/>` : '').join('');
+      const tick = 800 / H, ticks = []; for (let t = 0; t <= hours; t += step) ticks.push(100 - t / hours * 100);
+      const tk = ticks.map(x => `<line class="tk" x1="${x.toFixed(2)}" x2="${x.toFixed(2)}" y1="100" y2="${(100 + tick).toFixed(2)}"/>`).join('');
+      const lg = items.map((i, k) => { const nm = String(i.name || (i.st && i.st.attributes.friendly_name) || i.entity).trim(), v = i.st ? i.st.state : '\u2013', n = parseFloat(v); return `<div class="it"><div class="lab"><span class="smp" style="border-top-color:${colOf(i, k)}"></span>${esc(nm)}</div><div class="tx">${esc(!isNaN(n) ? fmt(n) : v)}${u ? ' ' + esc(u) : ''}</div></div>`; }).join('');
+      return `<div class="grp"><div class="ch"><svg viewBox="0 0 100 100" preserveAspectRatio="none" height="${H}">${paths}<line class="base" x1="0" x2="100" y1="100" y2="100"/>${tk}</svg></div><div class="xa"><span>${lab}</span><span>now</span></div><div class="lg">${lg}</div></div>`;
+    }).join('');
+    this.shadowRoot.innerHTML = `${this._style()}<style>${GRAPH_CSS}</style><div class="g">${body || '<div class="none lab">No entities</div>'}</div>`;
   }
 }
 

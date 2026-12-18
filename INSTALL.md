@@ -18,7 +18,7 @@ All options appear in the visual editor. Text fields marked *list* take comma-se
 | `custom:mies-key` | Key | Action. 1 px line. Shows a state only through `text` or `map`. |
 | `custom:mies-round` | Round key | Action. A 56 px circle with an icon (default: the entity's own) or 1-4 characters. Filled with a colour that follows a state. Optional name and state to the left or right. |
 | `custom:mies-list` | List | Rows of name and value. Default: entities you pick (`entities`), with a name of its own per entity (rows of entity and name, e.g. `v.1`), `strip` (text cut out of every name), `map` (rename states), `decimals`, `warn_when`, `tap`, `columns` (1 to 4 side by side) and `align`; all rows are shown. Batteries: finds the sensors by device class (default battery), optional `below`, `rows` limit (default 10), red when `warn_when` (default `<15`); a tap on a row does More info, Toggle or Nothing for all rows. Or a list kept in a sensor attribute (items with a name and an area), for example a list of offline devices. Empty text is a field. |
-| `custom:mies-graph` | Graph | History as thin lines, no grid. `entities` (rows of entity and an optional name), `hours` (default 24), `rows` (chart height in rows of 56 px, default 2). Entities with the same unit share a chart. The baseline is a ruler with a tick every few hours; only the minimum and maximum are labelled. Non-numeric entities are left out. |
+| `custom:mies-graph` | Graph | History as thin smooth lines on white, no grid. `entities`: rows of entity, name, `color` (blue, orange, green, red, ink, grey) and a range `min` / `max` (default 0, or the lowest value if below 0, up to the highest value); `hours` (default 24); `rows` (chart height in rows of 56 px, default 2). Entities with the same unit share a chart. Each chart has a ruler baseline with ticks below, its time ends and its legend below it. Non-numeric entities are left out. |
 | `custom:mies-panel` | Panel | A white card that holds other cards (add a `mies-title` card for a title). Each card has its own width: every Mies card has a "Width in a panel (columns of 12)" field, stored in its `grid_options.columns`; without it a card uses the size it asks for. Height follows the card. Same 56 px / 8 px lattice, counted in the panel's own columns. Edited in the visual editor with HA's stack editor. A child's `visibility` is not applied: put it on the panel. |
 | `custom:mies-scale` | Scale | 1 px line with ticks, a value marker, an optional setpoint triangle and an optional reference. Vertical or horizontal. Read-only, or with `interactive: true` a touch or drag sets the Setpoint entity (else the Value entity): number, input number, light brightness, media player volume, climate, cover, fan. It snaps to `step` and has a thin border, like a key. |
 | `custom:mies-title` | Text | Section title with a 1 px rule. |
@@ -92,6 +92,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 - `since`: show time since last change (motion lists). `show_state` and `label_from_entity` were removed in v0.4.0.
 - Number tests in state lists: `warn_when: "<10"`, `led: ">27=red, >21=orange, <15=blue"`.
 - `mies-scale` takes `attribute` (e.g. `volume_level`, `brightness`).
+
+## v0.6.1
+
+- `mies-graph`: smooth lines, palette colours, a range per chart, ticks below the baseline, white background, legend below each chart, no min and max labels.
 
 ## v0.6.0
 
