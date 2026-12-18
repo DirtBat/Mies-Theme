@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.6.1';
+const VERSION = '0.7.0';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -362,10 +362,26 @@ class MiesPlaying extends MiesBase {
   static getConfigForm() {
     return form([{ name: 'players', selector: { entity: { multiple: true, domain: 'media_player' } } },
       SEL('caption', [{ value: 'none', label: 'None' }, { value: 'title', label: 'Title' }, { value: 'artist', label: 'Title and artist' }]),
+      { type: 'grid', name: '', schema: [{ name: 'controls', selector: { boolean: {} } }, { name: 'volume', selector: { boolean: {} } }] },
       { name: 'loading', selector: { entity: { domain: 'script' } } },
       { type: 'expandable', name: '', title: 'Actions', schema: [ACT('tap_action')] }],
-    { players: 'Empty = every Music Assistant player', caption: 'Shown under the cover', loading: 'Shows Loading while this script runs' },
-    { players: 'Players', caption: 'Caption', loading: 'Loading script' });
+    { players: 'Empty = every Music Assistant player', caption: 'Shown under the cover', controls: 'Previous, play/pause and next keys for the player that is playing', volume: 'A touch scale for the volume of the player that is playing', loading: 'Shows Loading while this script runs' },
+    { players: 'Players', caption: 'Caption', controls: 'Transport keys', volume: 'Volume scale', loading: 'Loading script' });
+  }
+  set hass(h) { this._h = h; (this._kids || []).forEach(k => { k.hass = h; }); const sig = this._signature(); if (sig !== this._sig) { this._sig = sig; this._render(); } }
+  // Transport keys and a volume scale are ordinary mies-key and mies-scale cards pointed at the active player. They are kept while that player stays the same, so a drag is not interrupted.
+  _controls(ctl, id) {
+    const c = this._c, k = [id, !!c.controls, !!c.volume].join('|');
+    if (this._ck !== k) {
+      this._ck = k; this._kids = [];
+      const mk = (tag, cfg) => { const el = document.createElement(tag); el.setConfig(cfg); if (this._h) el.hass = this._h; this._kids.push(el); return el; };
+      const row = document.createElement('div'); row.className = 'tr';
+      if (c.controls) [['mdi:skip-previous', 'media_previous_track'], ['mdi:play-pause', 'media_play_pause'], ['mdi:skip-next', 'media_next_track']].forEach(([icon, svc]) => row.appendChild(mk('mies-key', { icon, tap_action: { action: 'perform-action', perform_action: 'media_player.' + svc, target: { entity_id: id } } })));
+      this._row = row;
+      this._vol = c.volume ? mk('mies-scale', { label: 'Level', entity: id, attribute: 'volume_level', min: 0, max: 1, orientation: 'horizontal', reference_value: 0, interactive: true }) : null;
+    }
+    if (c.controls) ctl.appendChild(this._row);
+    if (this._vol) { const w = document.createElement('div'); w.className = 'vl'; w.appendChild(this._vol); ctl.appendChild(w); }
   }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 3 }; }
   _signature() {
@@ -384,7 +400,9 @@ class MiesPlaying extends MiesBase {
       box = `<button class="p key" ${sq}>${pic ? `<img class="art" src="${esc(h.hassUrl ? h.hassUrl(pic) : pic)}">` : '<div class="tx"><ha-icon icon="mdi:music"></ha-icon></div>'}</button>`;
       if (c.caption && c.caption !== 'none' && t.media_title) cap = `<div class="cap"><div class="tx">${esc(t.media_title)}</div>${c.caption === 'artist' && t.media_artist ? `<div class="lab">${esc(t.media_artist)}</div>` : ''}</div>`;
     }
-    this.shadowRoot.innerHTML = `${this._style()}${box}${cap}`;
+    const want = a && !loading && (c.controls || c.volume);
+    this.shadowRoot.innerHTML = `${this._style()}<style>.ctl{display:flex;flex-direction:column;gap:8px;margin-top:8px}.tr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.vl{height:56px}</style>${box}${cap}${want ? '<div class="ctl"></div>' : ''}`;
+    if (want) this._controls(this.shadowRoot.querySelector('.ctl'), a.entity_id); else { this._ck = ''; this._kids = []; }
     const el = this.shadowRoot.querySelector('.p'), img = this.shadowRoot.querySelector('img');
     if (img) img.onerror = () => { const alt = a.attributes.entity_picture; if (alt && img.dataset.t !== '1') { img.dataset.t = '1'; img.src = alt; } };
     el.onclick = () => this._do(c.tap_action || { action: 'more-info' }, this._a);

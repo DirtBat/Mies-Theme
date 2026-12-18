@@ -93,6 +93,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 - Number tests in state lists: `warn_when: "<10"`, `led: ">27=red, >21=orange, <15=blue"`.
 - `mies-scale` takes `attribute` (e.g. `volume_level`, `brightness`).
 
+## v0.7.0
+
+- `mies-playing`: options `controls` (previous, play/pause, next) and `volume` (touch scale), both acting on the player that is playing. One set replaces a set per output.
+
 ## v0.6.1
 
 - `mies-graph`: smooth lines, palette colours, a range per chart, ticks below the baseline, white background, legend below each chart, no min and max labels.
@@ -141,6 +145,6 @@ Includes everything that was drafted as 0.3.0, which was never released (the las
 - New card `custom:mies-round`. Fields: `entity`, `icon`, `text`, `label`, `map` (state shown beside the circle), `position` (none, left, right), `colour` (one colour for on, home, playing and armed, or per state: `on=green, off=blue`; green, blue, orange, red), `warn_when` (red fill), `state_entity` (colour from another entity), `tap_action`. The whole card is the tap target. `mies-key` no longer has `variant: round`.
 - `mies-scale` is rebuilt. `entity` (+ `attribute`) is the value, drawn as a short thick cross-line. `setpoint` / `setpoint_value` is the triangle. `reference` / `reference_value` makes a thick line run from the reference to the value. `min`, `max` and `step` give the ticks (min, max and every step; no step = ends only). Labels are at min and max, or at every tick with `all_labels: true`. `target` is now `setpoint`.
 - `mies-favourite` is gone, replaced by two cards that talk to Music Assistant directly (no favourites helper, no refresh script). `mies-key` no longer has `artwork`.
-- `custom:mies-playing`: the cover of the active Music Assistant player (found by its `mass_player_type` attribute; playing, then buffering, then paused). Fields: `players` (empty = all), `caption` (none, title, artist), `loading` (a script; Loading shows while it runs), `tap_action`. It prefers `entity_picture_local`. Nothing active shows Nothing playing.
+- `custom:mies-playing`: the cover of the active Music Assistant player (found by its `mass_player_type` attribute; playing, then buffering, then paused). Fields: `players` (empty = all), `caption` (none, title, artist), `controls` (previous, play/pause and next keys for the active player), `volume` (an interactive Level scale for it), `loading` (a script; Loading shows while it runs), `tap_action`. It prefers `entity_picture_local`. Nothing active shows Nothing playing.
 - `custom:mies-shelf`: favourites of one `kind` (radio, album, podcast, playlist) from `music_assistant.get_library` (favorite, `timestamp_added_desc`), `per_page` (at most 25), `columns`, a pager when there is more. Tapping plays the item: through `script` if one is set (it runs with `media_id` = the item's URI and `media_type` = the kind), else on `player`, else on the active (or first) Music Assistant player. `config_entry_id` is looked up automatically (needs an admin user), or set it.
 - `custom:mies-keypad`: code entry for an `alarm_control_panel` (for example Alarmo). A display (label over the state, or dots while typing) and 12 keys (1-9, clear, 0, confirm). Digits live only in the card and are sent as `code`. Confirm arms (`arm`: away, home or night) when disarmed, otherwise disarms with the code. A failed call shows "Wrong code", Confirm on an armed panel without a code shows "Enter code", and an unused code clears after 10 seconds. `warn_when` (default triggered, pending) turns the display red. Grid: 6 columns by 5 rows.
