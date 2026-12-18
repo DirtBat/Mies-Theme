@@ -92,6 +92,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 - Number tests in state lists: `warn_when: "<10"`, `led: ">27=red, >21=orange, <15=blue"`.
 - `mies-scale` takes `attribute` (e.g. `volume_level`, `brightness`).
 
+## v0.5.2
+
+- `mies-panel`: a vertical `mies-scale` without rows of its own now spans the full height of the panel, as tall as the cards beside it. Cards too wide to sit beside it go below. Give the scale `grid_options.rows` to fix its height instead.
+
 ## v0.5.1
 
 - `mies-panel`: without the theme token the panel follows HA's card background (dark in dark mode) instead of white. Re-copy `themes/mies.yaml` anyway.
