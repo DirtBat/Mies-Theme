@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.7.1';
+const VERSION = '0.7.2';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -567,16 +567,21 @@ class MiesPanel extends MiesBase {
       const cols = Math.max(1, Math.min(n, typeof g.columns === 'number' ? g.columns : n)), fill = !!el.fillRows || g.rows === 'fill', rows = typeof g.rows === 'number' && !el.fillRows ? Math.max(1, g.rows) : 1;
       const w = document.createElement('div'); w.className = 'c'; w.style.cssText = `grid-column:span ${cols};grid-row:span ${rows}`; w.appendChild(el); w._it = { cols, rows, fill }; return w;
     });
-    // A card that fills (a vertical scale) spans every row of the panel: count the rows the other cards take, the way the grid places them.
+    // A card that fills (a vertical scale) spans every row of the panel below the cards that come before it: count the rows the other cards take, the way the grid places them.
     const its = cells.map(w => w._it), fills = cells.filter(w => w._it.fill);
     if (fills.length) {
-      // The fills are laid as tall as can be; cards that fit beside them set how many rows that is. A card too wide to sit beside them, and all after it, go below.
+      // Cards before the first fill (a title, say) sit above it. The fills are then laid as tall as can be; cards that fit beside them set how many rows that is. A card too wide to sit beside them, and all after it, go below.
       const BIG = 1000, occ = new Set(), free = (r, c0, w, h) => { for (let a = r; a < r + h; a++) for (let b = c0; b < c0 + w; b++) if (occ.has(a + ',' + b)) return false; return true; }, mark = (r, c0, w, h) => { for (let a = r; a < r + h; a++) for (let b = c0; b < c0 + w; b++) occ.add(a + ',' + b); };
-      its.filter(i => i.fill).forEach(i => { for (let c0 = 0; c0 + i.cols <= n; c0++) if (free(0, c0, i.cols, BIG)) { mark(0, c0, i.cols, BIG); break; } });
       let r = 0, c0 = 0, end = 0;
-      its.filter(i => !i.fill).forEach(i => { for (let guard = 0; guard < 30000; guard++) { if (c0 + i.cols > n) { r++; c0 = 0; continue; } if (free(r, c0, i.cols, i.rows)) { mark(r, c0, i.cols, i.rows); if (r < BIG) end = Math.max(end, r + i.rows); c0 += i.cols; break; } c0++; } });
-      const nf = end || 4;
-      fills.forEach(w => { w.style.gridRow = `1 / span ${nf}`; });
+      const put = i => { for (let guard = 0; guard < 30000; guard++) { if (c0 + i.cols > n) { r++; c0 = 0; continue; } if (free(r, c0, i.cols, i.rows)) { mark(r, c0, i.cols, i.rows); if (r < BIG) end = Math.max(end, r + i.rows); c0 += i.cols; break; } c0++; } };
+      const first = its.findIndex(i => i.fill);
+      its.slice(0, first).forEach(put);
+      const r0 = first > 0 ? end : 0;
+      its.filter(i => i.fill).forEach(i => { for (let x = 0; x + i.cols <= n; x++) if (free(r0, x, i.cols, BIG)) { mark(r0, x, i.cols, BIG); break; } });
+      r = r0; c0 = 0; end = r0;
+      its.slice(first).filter(i => !i.fill).forEach(put);
+      const nf = end - r0 || 4;
+      fills.forEach(w => { w.style.gridRow = `${r0 + 1} / span ${nf}`; });
     }
     this.shadowRoot.innerHTML = this._style() + `<div class="pn"><div class="body" style="--n:${n}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
     const body = this.shadowRoot.querySelector('.body'); cells.forEach(w => body.appendChild(w));
