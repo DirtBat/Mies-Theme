@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.7.2';
+const VERSION = '0.7.3';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -89,10 +89,11 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const list = s => String(s ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const pairs = s => { const m = []; String(s ?? '').split(',').forEach(p => { const i = p.indexOf('='); if (i > 0) m.push([p.slice(0, i).trim().toLowerCase(), p.slice(i + 1).trim()]); }); return m; };
 const sv = (h, id, attr) => { const e = h && id && h.states[id]; return e ? (attr ? e.attributes[attr] : e.state) : undefined; };
-// One token matches a state: exact, prefix* wildcard, or a number test (>20, <10).
+// One token matches a state: exact (numbers as numbers), prefix* wildcard, or a number test (>20, <10).
 const hit = (t, state) => { const s = String(state ?? '').toLowerCase(), n = parseFloat(s);
   if (t === '*') return true; if (t.endsWith('*')) return s.startsWith(t.slice(0, -1));
   if ((t[0] === '>' || t[0] === '<') && !isNaN(n) && !isNaN(parseFloat(t.slice(1)))) return t[0] === '>' ? n > parseFloat(t.slice(1)) : n < parseFloat(t.slice(1));
+  if (t !== '' && s.trim() !== '' && isFinite(Number(t)) && isFinite(Number(s))) return Number(t) === Number(s);   // numbers match as numbers: 5 matches 5.0
   return t === s; };
 const inList = (str, state) => state !== undefined && list(str).some(t => hit(t, state));
 const lookup = (str, state) => { if (state === undefined) return undefined; const m = pairs(str).find(([k]) => hit(k, state)); return m ? m[1] : undefined; };
