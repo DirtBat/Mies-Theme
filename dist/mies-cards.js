@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -589,7 +589,7 @@ class MiesPanel extends MiesBase {
 const GCOL = { blue: 'var(--mies-led-blue,#2f6fa8)', orange: 'var(--mies-led-orange,#b4601f)', green: 'var(--mies-led-green,#4f7a4d)', red: 'var(--mies-led-red,#a63d32)', ink: 'var(--k-ink)', grey: 'var(--k-dim)' };
 const GORDER = ['blue', 'orange', 'green', 'red'];
 const GRAPH_CSS = `.g{background:var(--k-panel);padding:8px 16px 16px}.g .grp{padding-top:32px}.g .grp:first-child{padding-top:8px}
-.g .ch{padding-bottom:10px}.g svg{display:block;width:100%;overflow:visible}.g .ln{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.g .ch{padding-bottom:10px;position:relative}.g .zero{stroke:var(--k-dim);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.g .zl{position:absolute;left:0;transform:translateY(-50%);padding-right:6px;background:var(--k-panel);font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim)}.g svg{display:block;width:100%;overflow:visible}.g .ln{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .g .base{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}.g .tk{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}
 .g .xa{display:flex;justify-content:space-between;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim)}
 .g .lg{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:12px}.g .it{min-width:0}.g .it .lab{display:flex;align-items:center;gap:8px}.g .smp{width:16px;height:0;border-top:2px solid;flex:none}.g .none{color:var(--k-dim)}`;
@@ -648,12 +648,13 @@ class MiesGraph extends MiesBase {
       let lo = num('min').length ? Math.min(...num('min')) : all.length ? Math.min(0, ...all) : 0, hi = num('max').length ? Math.max(...num('max')) : all.length ? Math.max(...all) : 1;
       if (hi <= lo) hi = lo + 1;
       const Y = v => Math.max(0, Math.min(100, 100 - (v - lo) / (hi - lo) * 100));
+      const zero = lo < 0 && hi > 0;   // a range that crosses zero gets a dashed zero line, so plus and minus read
       const colOf = (i, k) => GCOL[String(i.color || '').toLowerCase()] || GCOL[GORDER[k % GORDER.length]];
       const paths = pts.map((p, k) => p.length > 1 ? `<path class="ln" style="stroke:${colOf(items[k], k)}" d="${smoothPath(p.map(q => [q[0] * 100, Y(q[1])]))}"/>` : '').join('');
       const tick = 800 / H, ticks = []; for (let t = 0; t <= hours; t += step) ticks.push(100 - t / hours * 100);
       const tk = ticks.map(x => `<line class="tk" x1="${x.toFixed(2)}" x2="${x.toFixed(2)}" y1="100" y2="${(100 + tick).toFixed(2)}"/>`).join('');
       const lg = items.map((i, k) => { const nm = String(i.name || (i.st && i.st.attributes.friendly_name) || i.entity).trim(), v = i.st ? i.st.state : '\u2013', n = parseFloat(v); return `<div class="it"><div class="lab"><span class="smp" style="border-top-color:${colOf(i, k)}"></span>${esc(nm)}</div><div class="tx">${esc(!isNaN(n) ? fmt(n) : v)}${u ? ' ' + esc(u) : ''}</div></div>`; }).join('');
-      return `<div class="grp"><div class="ch"><svg viewBox="0 0 100 100" preserveAspectRatio="none" height="${H}">${paths}<line class="base" x1="0" x2="100" y1="100" y2="100"/>${tk}</svg></div><div class="xa"><span>${lab}</span><span>now</span></div><div class="lg">${lg}</div></div>`;
+      return `<div class="grp"><div class="ch"><svg viewBox="0 0 100 100" preserveAspectRatio="none" height="${H}">${zero ? `<line class="zero" x1="0" x2="100" y1="${Y(0).toFixed(2)}" y2="${Y(0).toFixed(2)}"/>` : ''}${paths}<line class="base" x1="0" x2="100" y1="100" y2="100"/>${tk}</svg>${zero ? `<span class="zl" style="top:${(Y(0) / 100 * H).toFixed(1)}px">0</span>` : ''}</div><div class="xa"><span>${lab}</span><span>now</span></div><div class="lg">${lg}</div></div>`;
     }).join('');
     this.shadowRoot.innerHTML = `${this._style()}<style>${GRAPH_CSS}</style><div class="g">${body || '<div class="none lab">No entities</div>'}</div>`;
   }

@@ -93,6 +93,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 - Number tests in state lists: `warn_when: "<10"`, `led: ">27=red, >21=orange, <15=blue"`.
 - `mies-scale` takes `attribute` (e.g. `volume_level`, `brightness`).
 
+## v0.7.1
+
+- `mies-graph`: a range that crosses zero (grid power, for instance) gets a dashed zero line and a 0 label.
+
 ## v0.7.0
 
 - `mies-playing`: options `controls` (previous, play/pause, next) and `volume` (touch scale), both acting on the player that is playing. One set replaces a set per output.
