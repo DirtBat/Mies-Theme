@@ -97,6 +97,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 
 - LED, warning and selected rules compare numbers as numbers: `5` now matches a state of `5.0`.
 
+## v0.8.1
+
+- `mies-panel`: in a panel stretched taller than its cards, the cards stay aligned at the top (no spreading); the frame keeps the full height.
+
 ## v0.8.0
 
 - Every outlined object (key, round key, touch scale) now has a panel-coloured (white) background.

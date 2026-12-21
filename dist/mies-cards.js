@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -60,7 +60,7 @@ const CSS = `
 .kp .key .tx{font-size:calc(22px*var(--s))}
 .pn{background:var(--k-panel);padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
 .pn .ttl{height:56px;flex:none}
-.pn .body{flex:1;display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
+.pn .body{flex:1;align-content:start;display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
 .pn .c{min-width:0;display:grid}.pn .c>*{display:block;min-width:0;min-height:0}
 .pn .none{min-height:56px;display:flex;align-items:center;justify-content:center}
 .ls{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:2px 8px;font-family:var(--primary-font-family,Futura,Jost,sans-serif);color:var(--k-ink)}
