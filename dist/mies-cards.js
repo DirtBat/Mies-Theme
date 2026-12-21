@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.7.3';
+const VERSION = '0.8.0';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -24,7 +24,7 @@ const CSS = `
 *{box-sizing:border-box}
 .p{position:relative;width:100%;height:100%;min-height:56px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px;text-align:center;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif);background:transparent;border:0;overflow:hidden;font-size:calc(18px*var(--s))}
 .p.left{align-items:flex-start;text-align:left;padding:0 16px}.p.right{align-items:flex-end;text-align:right;padding:0 16px}
-.p.key{border:1px solid var(--k-line);cursor:pointer;font:inherit;font-size:calc(18px*var(--s));color:var(--k-ink)}
+.p.key{border:1px solid var(--k-line);background:var(--k-panel);cursor:pointer;font:inherit;font-size:calc(18px*var(--s));color:var(--k-ink)}
 .p.key.sel{border-color:var(--k-ink);box-shadow:inset 0 0 0 1px var(--k-ink)}
 .p.warn{background:var(--k-alert);border-color:var(--k-alert);color:var(--k-alert-ink)}
 .lab{font-size:calc(11px*var(--s));line-height:1.27;letter-spacing:.16em;text-transform:uppercase;color:var(--k-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -41,13 +41,14 @@ const CSS = `
 .ttl.hero{font-size:calc(60px*var(--s));font-weight:300}
 .ttl.under{border-bottom:1px solid var(--k-ink)}
 .ttl.left{justify-content:flex-start}.ttl.center{justify-content:center}.ttl.right{justify-content:flex-end}
-.ttl .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ttl .ln{flex:1;min-width:12px;height:1px;background:var(--k-ink);margin-bottom:calc(.55em - .5px)}
+.ttl .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.ttl.nt{gap:0}.ttl.vr{padding:0;align-items:stretch;justify-content:center;gap:0}.ttl .vl{width:0;height:100%;border-left:1px solid var(--k-ink)}
+.ttl .ln{flex:1;min-width:12px;height:0;border-top:1px solid var(--k-ink);margin-bottom:.65em}
 .r{position:relative;width:100%;height:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:0;margin:0;background:transparent;border:0;cursor:pointer;font:inherit;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif)}
 .r.solo{justify-content:center}.r.left{flex-direction:row-reverse}
 .r .side{min-width:0;flex:1;text-align:left}.r.left .side{text-align:right}
 .disc{flex:none;width:56px;height:56px;border-radius:50%;border:1px solid var(--k-line);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:calc(18px*var(--s));--mdc-icon-size:24px}
-.disc.on{border-color:transparent;color:var(--k-ground)}
+.disc:not(.on){background:var(--k-panel)}.disc.on{border-color:transparent;color:var(--k-ground)}
 .r.warn .disc{background:var(--k-alert);border-color:var(--k-alert);color:var(--k-alert-ink)}
 .r.warn .side .lab{color:var(--k-dim)}.r.warn .side .tx{color:var(--k-ink)}
 .sh{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px}.tile{height:auto;aspect-ratio:1/1;padding:0}
@@ -59,7 +60,7 @@ const CSS = `
 .kp .key .tx{font-size:calc(22px*var(--s))}
 .pn{background:var(--k-panel);padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
 .pn .ttl{height:56px;flex:none}
-.pn .body{display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
+.pn .body{flex:1;display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
 .pn .c{min-width:0;display:grid}.pn .c>*{display:block;min-width:0;min-height:0}
 .pn .none{min-height:56px;display:flex;align-items:center;justify-content:center}
 .ls{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:2px 8px;font-family:var(--primary-font-family,Futura,Jost,sans-serif);color:var(--k-ink)}
@@ -70,16 +71,16 @@ button.li{cursor:pointer}.ls.center .li{justify-content:center}.ls.right .li{jus
 .li.more{min-height:24px;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}
 .li.none{justify-content:center;color:var(--k-dim);font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase}
 .sc{position:relative;height:100%;min-height:56px;color:var(--k-ink);font-family:var(--primary-font-family,Futura,Jost,sans-serif)}
-.sc i{position:absolute;background:var(--k-line)}.sc u{position:absolute;background:var(--k-dim)}.sc b,.sc s{position:absolute;background:var(--k-ink)}
+.sc i{position:absolute;border:0 solid var(--k-line)}.sc u{position:absolute;border:0 solid var(--k-dim)}.sc b,.sc s{position:absolute;background:var(--k-ink)}
 .sc em{position:absolute;width:0;height:0;border:5px solid transparent}
 .sc .n{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.16em;color:var(--k-dim);font-style:normal}
 .sc .t{position:absolute;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim);white-space:nowrap}
-.sc.i{cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:inset 0 0 0 1px var(--k-line)}.sc.i.h{touch-action:pan-y}.sc.i.v{touch-action:pan-x}
-.sc.h i{left:16px;right:16px;top:50%;height:1px}.sc.h u{top:calc(50% - 3px);width:1px;height:8px}.sc.h b{top:calc(50% - 4.5px);width:3px;height:10px;margin-left:-1px}.sc.h s{top:calc(50% - 1px);height:3px}
+.sc.i{background:var(--k-panel);cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:inset 0 0 0 1px var(--k-line)}.sc.i.h{touch-action:pan-y}.sc.i.v{touch-action:pan-x}
+.sc.h i{left:16px;right:16px;top:50%;height:0;border-top-width:1px}.sc.h u{top:calc(50% - 3px);width:0;height:8px;border-left-width:1px}.sc.h b{top:calc(50% - 4.5px);width:3px;height:10px;margin-left:-1px}.sc.h s{top:calc(50% - 1px);height:3px}
 .sc.h em{top:calc(50% - 15px);border-top:9px solid var(--k-ink);border-bottom:0;margin-left:-5px}
 .sc.h .t{top:calc(50% + 10px);transform:translateX(-50%)}.sc.h .t.lo{transform:none}.sc.h .t.hi{transform:translateX(-100%)}
 .sc.h .n{left:16px;top:0}
-.sc.v i{left:50%;top:6px;bottom:calc(6px + var(--lb,0px));width:1px}.sc.v u{left:calc(50% - 3px);height:1px;width:8px}.sc.v b{left:calc(50% - 4.5px);height:3px;width:10px;margin-bottom:-1px}.sc.v s{left:calc(50% - 1px);width:3px}
+.sc.v i{left:50%;top:6px;bottom:calc(6px + var(--lb,0px));width:0;border-left-width:1px}.sc.v u{left:calc(50% - 3px);height:0;width:8px;border-top-width:1px}.sc.v b{left:calc(50% - 4.5px);height:3px;width:10px;margin-bottom:-1px}.sc.v s{left:calc(50% - 1px);width:3px}
 .sc.v em{left:calc(50% + 8px);border-right:9px solid var(--k-ink);border-left:0;margin-bottom:-5px}
 .sc.v .t{right:calc(50% + 10px);transform:translateY(50%)}
 .sc.v .n{left:50%;bottom:0;transform:translateX(-50%);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
@@ -455,14 +456,18 @@ class MiesShelf extends MiesBase {
 /* ---------- title ---------- */
 class MiesTitle extends MiesBase {
   static getStubConfig() { return { text: 'Title' }; }
-  static getConfigForm() { return form([T('text'), { type: 'grid', name: '', schema: [SEL('size', OPT(['normal', 'hero'])), SEL('align', OPT(['left', 'center', 'right'])), SEL('line', OPT(['none', 'underneath', 'beside']))] }], { size: 'Hero needs two grid rows' }, { size: 'Text size', align: 'Alignment', line: 'Line' }); }
-  getGridOptions() { return { columns: 12, rows: this._c && this._c.size === 'hero' ? 2 : 1, min_columns: 2, min_rows: 1 }; }
+  static getConfigForm() { return form([T('text'), { type: 'grid', name: '', schema: [SEL('size', OPT(['normal', 'hero'])), SEL('align', OPT(['left', 'center', 'right'])), SEL('line', OPT(['none', 'underneath', 'beside', 'vertical']))] }], { size: 'Hero needs two grid rows', line: 'Vertical: no text, a line down the middle that takes the full height' }, { size: 'Text size', align: 'Alignment', line: 'Line' }); }
+  // A vertical rule is one column wide and, with no rows of its own, takes the full height of a panel.
+  get fillRows() { const c = this._c || {}; return c.line === 'vertical' && typeof (c.grid_options || {}).rows !== 'number'; }
+  getGridOptions() { return this._c && this._c.line === 'vertical' ? { columns: 1, rows: 3, min_columns: 1, min_rows: 1 } : { columns: 12, rows: this._c && this._c.size === 'hero' ? 2 : 1, min_columns: 2, min_rows: 1 }; }
   _render() {
     const c = this._c; if (!c) return;
-    const al = ['center', 'right'].includes(c.align) ? c.align : 'left', ln = ['none', 'beside'].includes(c.line) ? c.line : 'underneath';
-    const bar = '<span class="ln"></span>';
-    const body = ln === 'beside' ? (al === 'left' ? `<span class="tt">${esc(c.text)}</span>${bar}` : al === 'right' ? `${bar}<span class="tt">${esc(c.text)}</span>` : `${bar}<span class="tt">${esc(c.text)}</span>${bar}`) : `<span class="tt">${esc(c.text)}</span>`;
-    this.shadowRoot.innerHTML = `${this._style()}<div class="ttl ${al} ${c.size === 'hero' ? 'hero' : ''} ${ln === 'underneath' ? 'under' : ''}">${body}</div>`;
+    if (c.line === 'vertical') { this.shadowRoot.innerHTML = `${this._style()}<div class="ttl vr"><span class="vl"></span></div>`; return; }
+    const al = ['center', 'right'].includes(c.align) ? c.align : 'left', ln = ['none', 'beside'].includes(c.line) ? c.line : 'underneath', tx = String(c.text ?? '').trim();
+    const bar = '<span class="ln"></span>', t = `<span class="tt">${esc(tx)}</span>`;
+    // No text: one continuous line, whatever the alignment.
+    const body = !tx ? (ln === 'none' ? '' : ln === 'beside' ? bar : '') : ln === 'beside' ? (al === 'left' ? `${t}${bar}` : al === 'right' ? `${bar}${t}` : `${bar}${t}${bar}`) : t;
+    this.shadowRoot.innerHTML = `${this._style()}<div class="ttl ${al} ${c.size === 'hero' ? 'hero' : ''} ${ln === 'underneath' ? 'under' : ''} ${tx ? '' : 'nt'}">${body}</div>`;
   }
 }
 
@@ -569,12 +574,13 @@ class MiesPanel extends MiesBase {
       const w = document.createElement('div'); w.className = 'c'; w.style.cssText = `grid-column:span ${cols};grid-row:span ${rows}`; w.appendChild(el); w._it = { cols, rows, fill }; return w;
     });
     // A card that fills (a vertical scale) spans every row of the panel below the cards that come before it: count the rows the other cards take, the way the grid places them.
+    let gridRows = '';
     const its = cells.map(w => w._it), fills = cells.filter(w => w._it.fill);
     if (fills.length) {
       // Cards before the first fill (a title, say) sit above it. The fills are then laid as tall as can be; cards that fit beside them set how many rows that is. A card too wide to sit beside them, and all after it, go below.
       const BIG = 1000, occ = new Set(), free = (r, c0, w, h) => { for (let a = r; a < r + h; a++) for (let b = c0; b < c0 + w; b++) if (occ.has(a + ',' + b)) return false; return true; }, mark = (r, c0, w, h) => { for (let a = r; a < r + h; a++) for (let b = c0; b < c0 + w; b++) occ.add(a + ',' + b); };
-      let r = 0, c0 = 0, end = 0;
-      const put = i => { for (let guard = 0; guard < 30000; guard++) { if (c0 + i.cols > n) { r++; c0 = 0; continue; } if (free(r, c0, i.cols, i.rows)) { mark(r, c0, i.cols, i.rows); if (r < BIG) end = Math.max(end, r + i.rows); c0 += i.cols; break; } c0++; } };
+      let r = 0, c0 = 0, end = 0, below = false;
+      const put = i => { for (let guard = 0; guard < 30000; guard++) { if (c0 + i.cols > n) { r++; c0 = 0; continue; } if (free(r, c0, i.cols, i.rows)) { mark(r, c0, i.cols, i.rows); if (r < BIG) end = Math.max(end, r + i.rows); else below = true; c0 += i.cols; break; } c0++; } };
       const first = its.findIndex(i => i.fill);
       its.slice(0, first).forEach(put);
       const r0 = first > 0 ? end : 0;
@@ -582,9 +588,11 @@ class MiesPanel extends MiesBase {
       r = r0; c0 = 0; end = r0;
       its.slice(first).filter(i => !i.fill).forEach(put);
       const nf = end - r0 || 4;
-      fills.forEach(w => { w.style.gridRow = `${r0 + 1} / span ${nf}`; });
+      // Nothing below them: one stretchy last row lets the fills reach the bottom of a panel that is taller than its cards.
+      if (!below) { gridRows = `repeat(${r0 + nf},minmax(56px,auto)) minmax(0,1fr)`; fills.forEach(w => { w.style.gridRow = `${r0 + 1} / -1`; }); }
+      else fills.forEach(w => { w.style.gridRow = `${r0 + 1} / span ${nf}`; });
     }
-    this.shadowRoot.innerHTML = this._style() + `<div class="pn"><div class="body" style="--n:${n}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
+    this.shadowRoot.innerHTML = this._style() + `<div class="pn"><div class="body" style="--n:${n}${gridRows ? ";grid-template-rows:" + gridRows : ""}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
     const body = this.shadowRoot.querySelector('.body'); cells.forEach(w => body.appendChild(w));
   }
 }
@@ -594,11 +602,16 @@ class MiesPanel extends MiesBase {
 // History as thin smooth lines, no grid. Entities with the same unit share a chart. Each chart has a ruler baseline (ticks below), its time ends, then its legend below it.
 const GCOL = { blue: 'var(--mies-led-blue,#2f6fa8)', orange: 'var(--mies-led-orange,#b4601f)', green: 'var(--mies-led-green,#4f7a4d)', red: 'var(--mies-led-red,#a63d32)', ink: 'var(--k-ink)', grey: 'var(--k-dim)' };
 const GORDER = ['blue', 'orange', 'green', 'red'];
-const GRAPH_CSS = `.g{background:var(--k-panel);padding:8px 16px 16px}.g .grp{padding-top:32px}.g .grp:first-child{padding-top:8px}
-.g .ch{padding-bottom:10px;position:relative}.g .zero{stroke:var(--k-dim);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.g .zl{position:absolute;left:0;transform:translateY(-50%);padding-right:6px;background:var(--k-panel);font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim)}.g svg{display:block;width:100%;overflow:visible}.g .ln{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+const GRAPH_CSS = `.g{background:var(--k-panel);padding:8px 16px 16px}.g .grp{padding-top:32px}.g .grp:first-child{padding-top:8px}.g .grp.dual,.g .grp.dual:first-child{padding-top:26px}
+.g .ch{padding-bottom:10px}.g .pl{position:relative}.g .zero{stroke:var(--k-dim);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.g .gd{stroke:var(--k-dim);stroke-width:1;stroke-dasharray:1 4;stroke-linecap:round;vector-effect:non-scaling-stroke}.g .zl{position:absolute;left:8px;transform:translateY(-50%);padding-right:6px;background:var(--k-panel);font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim)}.g .zl.rg{left:auto;right:8px;padding:0 0 0 6px}.g svg{display:block;width:100%;overflow:visible}.g .ln{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .g .base{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}.g .tk{stroke:var(--k-line);stroke-width:1;vector-effect:non-scaling-stroke}
+.g .vs{position:absolute;top:0;left:0;width:0;border-left:1px solid var(--k-line)}.g .vs.rg{left:auto;right:0;border-left:0;border-right:1px solid var(--k-line)}
+.g .vt{position:absolute;left:-5px;width:5px;height:0;border-top:1px solid var(--k-line)}.g .vt.mj{left:-10px;width:10px}.g .vt.rg{left:100%}.g .vt.rg.mj{left:100%}
+.g .uc{position:absolute;top:-18px;left:0;font-size:calc(11px*var(--s));letter-spacing:.16em;text-transform:uppercase;color:var(--k-dim);white-space:nowrap}.g .uc.rg{left:auto;right:0}
 .g .xa{display:flex;justify-content:space-between;font-size:calc(11px*var(--s));letter-spacing:.08em;color:var(--k-dim)}
 .g .lg{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:12px}.g .it{min-width:0}.g .it .lab{display:flex;align-items:center;gap:8px}.g .smp{width:16px;height:0;border-top:2px solid;flex:none}.g .none{color:var(--k-dim)}`;
+const nice = x => { const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
+const isMul = (a, m) => Math.abs(a / m - Math.round(a / m)) < 1e-6;
 // Monotone cubic through the points: smooth, and never overshoots the data.
 const smoothPath = P => {
   const n = P.length; if (n < 2) return '';
@@ -616,9 +629,10 @@ class MiesGraph extends MiesBase {
     const N = { number: { mode: 'box', step: 'any' } };
     return form([
       { name: 'entities', selector: { object: { multiple: true, label_field: 'entity', description_field: 'name', fields: { entity: { required: true, selector: { entity: {} } }, name: { selector: { text: {} } }, color: { selector: { select: { mode: 'dropdown', options: Object.keys(GCOL) } } }, min: { selector: N }, max: { selector: N } } } } },
-      { type: 'grid', name: '', schema: [{ name: 'hours', selector: { number: { min: 1, max: 720, mode: 'box' } } }, { name: 'rows', selector: { number: { min: 1, max: 8, mode: 'box' } } }] }],
-    { entities: 'Entities with the same unit share a chart. Each row: entity, name, colour (blue, orange, green, red, ink, grey) and the chart range. Range: min default 0 (or the lowest value if below 0), max default the highest value', hours: 'Hours shown. Default 24', rows: 'Height of each chart in rows of 56 px. Default 2' },
-    { entities: 'Entities', hours: 'Hours to show', rows: 'Chart height (rows)' });
+      { type: 'grid', name: '', schema: [{ name: 'hours', selector: { number: { min: 1, max: 720, mode: 'box' } } }, { name: 'rows', selector: { number: { min: 1, max: 8, mode: 'box' } } }] },
+      { type: 'grid', name: '', schema: [{ name: 'ticks_y', selector: N }, { name: 'ticks_x', selector: N }, SEL('guides', OPT(['none', 'horizontal', 'vertical', 'both']))] }],
+    { entities: 'All entities share one chart. The first unit gets the ruler on the left, a second unit the ruler on the right; a third unit gets a chart of its own below. Each row: entity, name, colour (blue, orange, green, red, ink, grey) and the range. Range: min default 0 (or the lowest value if below 0), max default the highest value', hours: 'Hours shown. Default 24', rows: 'Height of the chart in rows of 56 px. Default 2', ticks_y: 'Long mark on the left ruler every this many units. Empty = automatic', ticks_x: 'Long mark on the time ruler every this many hours. Empty = automatic', guides: 'Dotted lines across the chart at the long marks. Default none' },
+    { entities: 'Entities', hours: 'Hours to show', rows: 'Chart height (rows)', ticks_y: 'Long mark every (units)', ticks_x: 'Long mark every (hours)', guides: 'Guide lines' });
   }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
   getCardSize() { return 4; }
@@ -645,22 +659,39 @@ class MiesGraph extends MiesBase {
   _render() {
     const c = this._c, h = this._h; if (!c) return;
     const hours = Math.max(1, +c.hours || 24), rws = Math.max(1, +c.rows || 2), H = rws * 56 + (rws - 1) * 8;
-    const groups = {}; this._ent.forEach(x => { const st = h && h.states[x.entity], u = (st && st.attributes.unit_of_measurement) || ''; (groups[u] = groups[u] || []).push({ ...x, st }); });
+    const gl = []; this._ent.forEach(x => { const st = h && h.states[x.entity], u = (st && st.attributes.unit_of_measurement) || ''; let g = gl.find(q => q.u === u); if (!g) gl.push(g = { u, items: [] }); g.items.push({ ...x, st }); });
+    const charts = gl.length ? [gl.slice(0, 2), ...gl.slice(2).map(g => [g])] : [];
     const step = [1, 2, 3, 6, 12, 24, 48, 168].find(s => hours / s <= 8) || 168;
+    const tx = +c.ticks_x > 0 && hours / +c.ticks_x <= 200 ? +c.ticks_x : (hours >= 48 ? 24 : step * 2);
+    const gm = ['horizontal', 'vertical', 'both'].includes(c.guides) ? c.guides : 'none', gH = gm === 'horizontal' || gm === 'both', gV = gm === 'vertical' || gm === 'both';
     const fmt = n => { const a = Math.abs(n), k = a < 10 ? 10 : 1; return (Math.round(n * k) / k).toLocaleString(h && h.locale && h.locale.language); };
     const lab = hours % 24 === 0 && hours >= 48 ? `\u2212${hours / 24} d` : `\u2212${hours} h`;
-    const body = Object.entries(groups).map(([u, items]) => {
-      const pts = items.map(i => (this._data && this._data[i.entity]) || []), all = pts.flat().map(p => p[1]), num = k => items.map(i => i[k]).filter(v => v !== undefined && v !== '' && !isNaN(+v)).map(Number);
+    const colOf = (i, k) => GCOL[String(i.color || '').toLowerCase()] || GCOL[GORDER[k % GORDER.length]];
+    // One axis per unit: its range, its marks (short every minor step, long every major step).
+    const axis = (g, major) => {
+      const pts = g.items.map(i => (this._data && this._data[i.entity]) || []), all = pts.flat().map(p => p[1]), num = k => g.items.map(i => i[k]).filter(v => v !== undefined && v !== '' && !isNaN(+v)).map(Number);
       let lo = num('min').length ? Math.min(...num('min')) : all.length ? Math.min(0, ...all) : 0, hi = num('max').length ? Math.max(...num('max')) : all.length ? Math.max(...all) : 1;
       if (hi <= lo) hi = lo + 1;
-      const Y = v => Math.max(0, Math.min(100, 100 - (v - lo) / (hi - lo) * 100));
-      const zero = lo < 0 && hi > 0;   // a range that crosses zero gets a dashed zero line, so plus and minus read
-      const colOf = (i, k) => GCOL[String(i.color || '').toLowerCase()] || GCOL[GORDER[k % GORDER.length]];
-      const paths = pts.map((p, k) => p.length > 1 ? `<path class="ln" style="stroke:${colOf(items[k], k)}" d="${smoothPath(p.map(q => [q[0] * 100, Y(q[1])]))}"/>` : '').join('');
-      const tick = 800 / H, ticks = []; for (let t = 0; t <= hours; t += step) ticks.push(100 - t / hours * 100);
-      const tk = ticks.map(x => `<line class="tk" x1="${x.toFixed(2)}" x2="${x.toFixed(2)}" y1="100" y2="${(100 + tick).toFixed(2)}"/>`).join('');
-      const lg = items.map((i, k) => { const nm = String(i.name || (i.st && i.st.attributes.friendly_name) || i.entity).trim(), v = i.st ? i.st.state : '\u2013', n = parseFloat(v); return `<div class="it"><div class="lab"><span class="smp" style="border-top-color:${colOf(i, k)}"></span>${esc(nm)}</div><div class="tx">${esc(!isNaN(n) ? fmt(n) : v)}${u ? ' ' + esc(u) : ''}</div></div>`; }).join('');
-      return `<div class="grp"><div class="ch"><svg viewBox="0 0 100 100" preserveAspectRatio="none" height="${H}">${zero ? `<line class="zero" x1="0" x2="100" y1="${Y(0).toFixed(2)}" y2="${Y(0).toFixed(2)}"/>` : ''}${paths}<line class="base" x1="0" x2="100" y1="100" y2="100"/>${tk}</svg>${zero ? `<span class="zl" style="top:${(Y(0) / 100 * H).toFixed(1)}px">0</span>` : ''}</div><div class="xa"><span>${lab}</span><span>now</span></div><div class="lg">${lg}</div></div>`;
+      const M = major > 0 ? major : nice((hi - lo) / 4), pw = Math.pow(10, Math.floor(Math.log10(M))), mn = (hi - lo) / (M / (Math.round(M / pw) === 2 ? 4 : 5)) > 150 ? M : M / (Math.round(M / pw) === 2 ? 4 : 5);
+      const marks = []; for (let k = Math.ceil(lo / mn - 1e-9); k <= Math.floor(hi / mn + 1e-9); k++) { const v = k * mn; marks.push({ v, mj: isMul(v, M) }); }
+      return { g, pts, lo, hi, marks, Y: v => Math.max(0, Math.min(100, 100 - (v - lo) / (hi - lo) * 100)) };
+    };
+    const body = charts.map(gs => {
+      const ax = gs.map((g, i) => axis(g, i === 0 ? +c.ticks_y : 0)), dual = ax.length > 1, a0 = ax[0];
+      let ci = 0; ax.forEach(a => { a.cs = a.g.items.map(i => colOf(i, ci++)); });
+      const paths = ax.map(a => a.pts.map((p, k) => p.length > 1 ? `<path class="ln" style="stroke:${a.cs[k]}" d="${smoothPath(p.map(q => [q[0] * 100, a.Y(q[1])]))}"/>` : '').join('')).join('');
+      const tick = 800 / H, tick2 = 1300 / H, xt = new Map();
+      for (let t = 0; t <= hours + 1e-9; t += step) xt.set(+t.toFixed(4), false);
+      for (let t = 0; t <= hours + 1e-9; t += tx) xt.set(+t.toFixed(4), true);
+      const X = t => 100 - t / hours * 100;
+      const tk = [...xt].map(([t, mj]) => `<line class="tk" x1="${X(t).toFixed(2)}" x2="${X(t).toFixed(2)}" y1="100" y2="${(100 + (mj ? tick2 : tick)).toFixed(2)}"/>`).join('');
+      const gd = (gH ? a0.marks.filter(m => m.mj && m.v > a0.lo + 1e-9).map(m => `<line class="gd" x1="0" x2="100" y1="${a0.Y(m.v).toFixed(2)}" y2="${a0.Y(m.v).toFixed(2)}"/>`).join('') : '') + (gV ? [...xt].filter(([t, mj]) => mj && t > 0 && t < hours).map(([t]) => `<line class="gd" x1="${X(t).toFixed(2)}" x2="${X(t).toFixed(2)}" y1="0" y2="100"/>`).join('') : '');
+      const zero = a0.lo < 0 && a0.hi > 0;   // a range that crosses zero gets a dashed zero line, so plus and minus read
+      const zl = ax.map((a, i) => a.lo < 0 && a.hi > 0 && (i === 0 || dual) ? `<span class="zl ${i ? 'rg' : ''}" style="top:${(a.Y(0) / 100 * H).toFixed(1)}px">0</span>` : '').join('');
+      const rl = ax.map((a, i) => `<span class="vs ${i ? 'rg' : ''}" style="height:${H}px"></span>` + a.marks.map(m => `<i class="vt ${m.mj ? 'mj' : ''} ${i ? 'rg' : ''}" style="top:${(a.Y(m.v) / 100 * H).toFixed(1)}px"></i>`).join('')).join('');
+      const cap = dual ? ax.map((a, i) => a.g.u ? `<span class="uc ${i ? 'rg' : ''}">${esc(a.g.u)}</span>` : '').join('') : '';
+      const lg = ax.map(a => a.g.items.map((i, k) => { const nm = String(i.name || (i.st && i.st.attributes.friendly_name) || i.entity).trim(), v = i.st ? i.st.state : '\u2013', n = parseFloat(v); return `<div class="it"><div class="lab"><span class="smp" style="border-top-color:${a.cs[k]}"></span>${esc(nm)}</div><div class="tx">${esc(!isNaN(n) ? fmt(n) : v)}${a.g.u ? ' ' + esc(a.g.u) : ''}</div></div>`; }).join('')).join('');
+      return `<div class="grp ${dual ? 'dual' : ''}"><div class="ch"><div class="pl"><svg viewBox="0 0 100 100" preserveAspectRatio="none" height="${H}">${gd}${zero ? `<line class="zero" x1="0" x2="100" y1="${a0.Y(0).toFixed(2)}" y2="${a0.Y(0).toFixed(2)}"/>` : ''}${paths}<line class="base" x1="0" x2="100" y1="100" y2="100"/>${tk}</svg>${rl}${zl}${cap}</div></div><div class="xa"><span>${lab}</span><span>now</span></div><div class="lg">${lg}</div></div>`;
     }).join('');
     this.shadowRoot.innerHTML = `${this._style()}<style>${GRAPH_CSS}</style><div class="g">${body || '<div class="none lab">No entities</div>'}</div>`;
   }
