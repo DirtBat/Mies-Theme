@@ -97,6 +97,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 
 - LED, warning and selected rules compare numbers as numbers: `5` now matches a state of `5.0`.
 
+## v0.9.1
+
+- `mies-panel`: a panel wider than 12 columns (a section that spans several columns, e.g. `grid_options.columns: 16`) now lays its cards out on that many columns, up to 48. Before, it was capped at 12 and the cards wrapped.
+
 ## v0.9.0
 
 - `mies-panel`: option `transparent: true` removes the white background and the 8 px inset, so the cards sit flush in the section. A switch for it is at the top of the panel editor.

@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.9.0';
+const VERSION = '0.9.1';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -572,7 +572,7 @@ class MiesPanel extends MiesBase {
   async _build() {
     const c = this._c, token = this._tok = {}; if (!c) return;
     const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; if (token !== this._tok) return;
-    const n = Math.max(1, Math.min(12, +(c.grid_options && c.grid_options.columns) || 12));
+    const n = Math.max(1, Math.min(48, +(c.grid_options && c.grid_options.columns) || 12));
     this._kids = [];
     const cells = (c.cards || []).map((cfg, i) => {
       let el; try { el = helpers ? helpers.createCardElement(cfg) : null; } catch (e) { el = null; }
