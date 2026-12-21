@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.9.1';
+const VERSION = '0.10.0';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -561,20 +561,37 @@ class MiesPanelEditor extends HTMLElement {
   }
 }
 
+// Visibility conditions of a card inside a panel (the panel builds its cards itself, so Home Assistant does not apply them): state, numeric_state, user, screen, and, or, not.
+const condOk = (h, cd) => {
+  if (!cd || typeof cd !== 'object') return true;
+  const many = x => (Array.isArray(x) ? x : [x]).map(String), sub = a => (Array.isArray(a) ? a : []);
+  switch (cd.condition) {
+    case 'state': { const st = String(sv(h, cd.entity)); if (cd.state !== undefined) return many(cd.state).includes(st); if (cd.state_not !== undefined) return !many(cd.state_not).includes(st); return true; }
+    case 'numeric_state': { const n = parseFloat(sv(h, cd.entity)), val = x => isNaN(+x) ? parseFloat(sv(h, x)) : +x; return !isNaN(n) && (cd.above === undefined || n > val(cd.above)) && (cd.below === undefined || n < val(cd.below)); }
+    case 'user': return !Array.isArray(cd.users) || cd.users.includes(h && h.user && h.user.id);
+    case 'screen': return !cd.media_query || window.matchMedia(cd.media_query).matches;
+    case 'and': return sub(cd.conditions).every(x => condOk(h, x));
+    case 'or': return sub(cd.conditions).some(x => condOk(h, x));
+    case 'not': return !sub(cd.conditions).some(x => condOk(h, x));
+    default: return true;
+  }
+};
 class MiesPanel extends MiesBase {
   static getStubConfig() { return { cards: [] }; }
   static async getConfigElement() { return document.createElement('mies-panel-editor'); }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4, min_rows: 2 }; }
   getCardSize() { return 2; }
   setConfig(c) { this._c = { ...c, cards: Array.isArray(c.cards) ? c.cards : [] }; this._build(); }
-  set hass(h) { this._h = h; (this._kids || []).forEach(k => { k.hass = h; }); }
+  _vis() { return ((this._c && this._c.cards) || []).map(cfg => (Array.isArray(cfg.visibility) ? cfg.visibility : []).every(x => condOk(this._h, x))); }
+  set hass(h) { this._h = h; if (this._shown && this._vis().join() !== this._shown) { this._build(); return; } (this._kids || []).forEach(k => { k.hass = h; }); }
   // Children sit on the same 56 px / 8 px lattice as a section, counted in this panel's columns. Columns: the child's own grid_options, else the size the child asks for. Rows: the size the child asks for, else its grid_options.
   async _build() {
     const c = this._c, token = this._tok = {}; if (!c) return;
     const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; if (token !== this._tok) return;
     const n = Math.max(1, Math.min(48, +(c.grid_options && c.grid_options.columns) || 12));
     this._kids = [];
-    const cells = (c.cards || []).map((cfg, i) => {
+    const vis = this._vis(); this._shown = vis.join();
+    const cells = (c.cards || []).filter((_, i) => vis[i]).map((cfg, i) => {
       let el; try { el = helpers ? helpers.createCardElement(cfg) : null; } catch (e) { el = null; }
       if (!el) { el = document.createElement('div'); el.className = 'lab'; el.textContent = 'Card unavailable'; }
       if (this._h) el.hass = this._h; this._kids.push(el);

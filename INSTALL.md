@@ -97,6 +97,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 
 - LED, warning and selected rules compare numbers as numbers: `5` now matches a state of `5.0`.
 
+## v0.10.0
+
+- `mies-panel`: `visibility` on a card inside a panel works again (state, numeric_state, user, screen, and, or, not). Hidden cards leave no gap. A screen condition is checked when Home Assistant updates, not while the window is resized.
+
 ## v0.9.1
 
 - `mies-panel`: a panel wider than 12 columns (a section that spans several columns, e.g. `grid_options.columns: 16`) now lays its cards out on that many columns, up to 48. Before, it was capped at 12 and the cards wrapped.
