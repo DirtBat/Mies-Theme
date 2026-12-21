@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.8.1';
+const VERSION = '0.9.0';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -59,7 +59,7 @@ const CSS = `
 .dsp.warn{background:var(--k-alert);color:var(--k-alert-ink)}.dsp.warn .lab{color:var(--k-alert-ink)}
 .kp .key .tx{font-size:calc(22px*var(--s))}
 .pn{background:var(--k-panel);padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
-.pn .ttl{height:56px;flex:none}
+.pn.bare{background:transparent;padding:0}.pn .ttl{height:56px;flex:none}
 .pn .body{flex:1;align-content:start;display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
 .pn .c{min-width:0;display:grid}.pn .c>*{display:block;min-width:0;min-height:0}
 .pn .none{min-height:56px;display:flex;align-items:center;justify-content:center}
@@ -548,6 +548,15 @@ class MiesPanelEditor extends HTMLElement {
     if (!this._ed && !this._failed) { this._ed = await stackEditorEl(); if (!this._ed) { this._failed = true; } else { this._ed.hass = this._hass; this._ed.lovelace = this._ll; this._ed.addEventListener('config-changed', ev => { ev.stopPropagation(); const c = { ...this._c, cards: ev.detail.config.cards }; delete c.title; this._emit(c); }); this.appendChild(this._ed); } }
     if (!this._c) return;
     if (this._failed && !this._msg) { this._msg = document.createElement('p'); this._msg.textContent = "Home Assistant's card list editor did not load. Reload the page, or use the code editor."; this.appendChild(this._msg); }
+    if (!this._f) {
+      const f = this._f = document.createElement('ha-form');
+      f.schema = [{ name: 'transparent', selector: { boolean: {} } }];
+      f.computeLabel = () => 'Transparent (no background, no inset)';
+      f.hass = this._hass;
+      f.addEventListener('value-changed', ev => { ev.stopPropagation(); const c = { ...this._c }; if (ev.detail.value.transparent) c.transparent = true; else delete c.transparent; this._emit(c); });
+      this.insertBefore(f, this.firstChild);
+    }
+    this._f.data = { transparent: !!this._c.transparent };
     if (this._ed) this._ed.setConfig({ type: 'vertical-stack', cards: this._c.cards || [] });
   }
 }
@@ -592,7 +601,7 @@ class MiesPanel extends MiesBase {
       if (!below) { gridRows = `repeat(${r0 + nf},minmax(56px,auto)) minmax(0,1fr)`; fills.forEach(w => { w.style.gridRow = `${r0 + 1} / -1`; }); }
       else fills.forEach(w => { w.style.gridRow = `${r0 + 1} / span ${nf}`; });
     }
-    this.shadowRoot.innerHTML = this._style() + `<div class="pn"><div class="body" style="--n:${n}${gridRows ? ";grid-template-rows:" + gridRows : ""}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
+    this.shadowRoot.innerHTML = this._style() + `<div class="pn ${c.transparent ? 'bare' : ''}"><div class="body" style="--n:${n}${gridRows ? ";grid-template-rows:" + gridRows : ""}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
     const body = this.shadowRoot.querySelector('.body'); cells.forEach(w => body.appendChild(w));
   }
 }

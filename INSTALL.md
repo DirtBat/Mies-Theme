@@ -97,6 +97,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 
 - LED, warning and selected rules compare numbers as numbers: `5` now matches a state of `5.0`.
 
+## v0.9.0
+
+- `mies-panel`: option `transparent: true` removes the white background and the 8 px inset, so the cards sit flush in the section. A switch for it is at the top of the panel editor.
+
 ## v0.8.1
 
 - `mies-panel`: in a panel stretched taller than its cards, the cards stay aligned at the top (no spreading); the frame keeps the full height.
