@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.10.0';
+const VERSION = '0.10.1';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -422,12 +422,14 @@ class MiesShelf extends MiesBase {
     { kind: 'Show', per_page: 'Tiles per page', columns: 'Tiles per row', player: 'Play on', script: 'Play script (optional)', config_entry_id: 'Music Assistant config entry id' });
   }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4 }; }
-  setConfig(c) { this._c = { ...c }; this._page = 0; this._items = null; this._k = ''; this._render(); this._load(); }
+  setConfig(c) { this._c = { ...c }; this._page = 0; this._items = null; this._k = ''; this._at = 0; this._render(); this._load(); }
+  connectedCallback() { super.connectedCallback && super.connectedCallback(); this._vis = () => { if (!document.hidden) this._load(); }; document.addEventListener('visibilitychange', this._vis); this._load(); }
+  disconnectedCallback() { super.disconnectedCallback && super.disconnectedCallback(); document.removeEventListener('visibilitychange', this._vis); }
   set hass(h) { const f = !this._h; this._h = h; const sig = this._signature(); if (sig !== this._sig || f) { this._sig = sig; this._render(); } this._load(); }
   _signature() { const h = this._h; return h ? maPlayers(h).map(e => e.entity_id + e.state + (e.attributes.media_content_id || '') + (e.attributes.media_album_name || '')).join('#') : ''; }
   async _load() {
     const c = this._c, h = this._h; if (!c || !h) return;
-    const per = Math.max(1, Math.min(25, +c.per_page || 8)), k = [c.kind, per, this._page, c.config_entry_id].join('|'); if (k === this._k) return; this._k = k;
+    const per = Math.max(1, Math.min(25, +c.per_page || 8)), k = [c.kind, per, this._page, c.config_entry_id].join('|'); if (k === this._k && Date.now() - this._at < 60000) return; this._k = k; this._at = Date.now();   // reloads at most once a minute, so new favourites show up without a refresh button
     try {
       let id = c.config_entry_id;
       if (!id) { if (!this._entry) { const r = await h.callWS({ type: 'config_entries/get', domain: 'music_assistant' }); this._entry = r && r[0] && r[0].entry_id; } id = this._entry; }
