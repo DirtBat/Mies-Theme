@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.11.2';
+const VERSION = '0.11.3';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -369,20 +369,34 @@ class MiesPlaying extends MiesBase {
     return form([{ name: 'players', selector: { entity: { multiple: true, domain: 'media_player' } } },
       SEL('caption', [{ value: 'none', label: 'None' }, { value: 'title', label: 'Title' }, { value: 'artist', label: 'Title and artist' }]),
       { type: 'grid', name: '', schema: [{ name: 'controls', selector: { boolean: {} } }, { name: 'volume', selector: { boolean: {} } }] },
+      { name: 'skip', selector: { number: { mode: 'box', min: 0, max: 600 } } },
       { name: 'loading', selector: { entity: { domain: 'script' } } },
       { type: 'expandable', name: '', title: 'Actions', schema: [ACT('tap_action')] }],
-    { players: 'Empty = every Music Assistant player', caption: 'Shown under the cover', controls: 'Previous, play/pause and next keys for the player that is playing', volume: 'A touch scale for the volume of the player that is playing', loading: 'Shows Loading while this script runs' },
-    { players: 'Players', caption: 'Caption', controls: 'Transport keys', volume: 'Volume scale', loading: 'Loading script' });
+    { players: 'Empty = every Music Assistant player', caption: 'Shown under the cover', controls: 'Previous, play/pause and next keys for the player that is playing', skip: 'Seconds. Adds a back and a forward key around play/pause, only while the item can be sought (podcasts, tracks; not radio). Empty or 0 = off', volume: 'A touch scale for the volume of the player that is playing', loading: 'Shows Loading while this script runs' },
+    { players: 'Players', caption: 'Caption', controls: 'Transport keys', skip: 'Skip seconds', volume: 'Volume scale', loading: 'Loading script' });
   }
   set hass(h) { this._h = h; (this._kids || []).forEach(k => { k.hass = h; }); const sig = this._signature(); if (sig !== this._sig) { this._sig = sig; this._render(); } }
   // Transport keys and a volume scale are ordinary mies-key and mies-scale cards pointed at the active player. They are kept while that player stays the same, so a drag is not interrupted.
+  // Can the item be sought? The player says so, and the item has a length (a live radio stream has none).
+  _seekable(a) { const n = +(this._c || {}).skip; return n > 0 && !!a && (((a.attributes.supported_features || 0) & 2) !== 0) && +a.attributes.media_duration > 0; }
+  _skip(sign) {
+    const h = this._h, a = this._a && h && h.states[this._a], n = +this._c.skip; if (!a) return;
+    const t = a.attributes, now = a.state === 'playing' && t.media_position_updated_at ? (Date.now() - Date.parse(t.media_position_updated_at)) / 1000 : 0;
+    const pos = Math.max(0, Math.min(+t.media_duration - 1, (+t.media_position || 0) + Math.max(0, now) + sign * n));
+    h.callService('media_player', 'media_seek', { entity_id: this._a, seek_position: Math.round(pos) });
+  }
   _controls(ctl, id) {
-    const c = this._c, k = [id, !!c.controls, !!c.volume].join('|');
+    const c = this._c, sk = this._seekable(this._h && this._h.states[id]), k = [id, !!c.controls, !!c.volume, sk ? +c.skip : 0].join('|');
     if (this._ck !== k) {
       this._ck = k; this._kids = [];
       const mk = (tag, cfg) => { const el = document.createElement(tag); el.setConfig(cfg); if (this._h) el.hass = this._h; this._kids.push(el); return el; };
       const row = document.createElement('div'); row.className = 'tr';
-      if (c.controls) [['mdi:skip-previous', 'media_previous_track'], ['mdi:play-pause', 'media_play_pause'], ['mdi:skip-next', 'media_next_track']].forEach(([icon, svc]) => row.appendChild(mk('mies-key', { icon, tap_action: { action: 'perform-action', perform_action: 'media_player.' + svc, target: { entity_id: id } } })));
+      const n = +c.skip, ic = (d, g) => [5, 10, 30, 60].includes(n) ? `mdi:${d}-${n}` : g;
+      if (c.controls) [['mdi:skip-previous', 'media_previous_track'], sk && [ic('rewind', 'mdi:rewind'), -1], ['mdi:play-pause', 'media_play_pause'], sk && [ic('fast-forward', 'mdi:fast-forward'), 1], ['mdi:skip-next', 'media_next_track']].filter(Boolean).forEach(([icon, svc]) => {
+        const el = mk('mies-key', typeof svc === 'number' ? { icon } : { icon, tap_action: { action: 'perform-action', perform_action: 'media_player.' + svc, target: { entity_id: id } } });
+        if (typeof svc === 'number') el.addEventListener('click', () => this._skip(svc));   // the target depends on where the item is now, so it is worked out at the touch
+        row.appendChild(el); });
+      if (sk) row.style.gridTemplateColumns = 'repeat(5,1fr)';
       this._row = row;
       this._vol = c.volume ? mk('mies-scale', { label: 'Level', entity: id, attribute: 'volume_level', min: 0, max: 1, orientation: 'horizontal', reference_value: 0, interactive: true }) : null;
     }
@@ -393,7 +407,7 @@ class MiesPlaying extends MiesBase {
   _signature() {
     const h = this._h, c = this._c || {}; if (!h) return '';
     const a = activeOf(h, c.players), l = c.loading && h.states[c.loading], t = a && a.attributes;
-    return [a && a.entity_id, a && a.state, t && t.media_title, t && t.media_artist, a && picOf(a), l && l.state].join('|');
+    return [a && a.entity_id, a && a.state, this._seekable(a), t && t.media_title, t && t.media_artist, a && picOf(a), l && l.state].join('|');
   }
   _render() {
     const c = this._c, h = this._h; if (!c || !h) return;

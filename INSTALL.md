@@ -97,6 +97,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 
 - LED, warning and selected rules compare numbers as numbers: `5` now matches a state of `5.0`.
 
+## v0.11.3
+
+- `mies-playing`: new option `skip` (seconds). With transport keys on, a podcast or track shows five keys: previous, back, play/pause, forward, next. The skip keys appear only while the player can seek and the item has a length, so radio keeps three keys.
+
 ## v0.11.1
 
 - `mies-reading`: an icon now sits in the label slot, with the label's height and colour, so readings with an icon line up with readings that have a label. A `mies-key` keeps its large icon.
