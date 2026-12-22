@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.11.0';
+const VERSION = '0.11.1';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -29,6 +29,7 @@ const CSS = `
 .p.warn{background:var(--k-alert);border-color:var(--k-alert);color:var(--k-alert-ink)}
 .lab{font-size:calc(11px*var(--s));line-height:1.27;letter-spacing:.16em;text-transform:uppercase;color:var(--k-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .key .lab{color:var(--k-ink);font-weight:500}
+.lab.ico{display:flex;align-items:center;justify-content:center;gap:6px;height:calc(11px*1.27*var(--s));overflow:visible;--mdc-icon-size:calc(14px*var(--s))}.left .lab.ico{justify-content:flex-start}.right .lab.ico{justify-content:flex-end}.lab.ico ha-icon{display:flex;flex:none}
 .tx{line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .hero{font-size:min(calc(60px*var(--s)),28cqw);line-height:1.07;font-weight:300}.tx.large{font-size:calc(24px*var(--s))}.p.key.large .lab{font-size:calc(18px*var(--s))}
 .p.big{justify-content:flex-start;padding-top:10px}.p{container-type:inline-size}.hero small{font-size:calc(18px*var(--s));font-weight:400;margin-left:4px}
@@ -196,8 +197,9 @@ class MiesPiece extends MiesBase {
     const al = ['left', 'right'].includes(c.align) ? c.align : '';
     const label = c.label || (!key && ent ? ent.attributes.friendly_name || '' : '');   // a reading with no label takes the entity name
     const icon = c.icon ? `<ha-icon icon="${esc(c.icon)}"></ha-icon>` : '';
-    const body = (icon ? `<div class="tx">${icon}</div>` : '')
-      + (label ? `<div class="lab">${esc(label)}</div>` : '') + (text !== '' ? `<div class="tx ${c.size === 'hero' ? 'hero' : c.size === 'large' ? 'large' : ''}">${esc(text)}</div>` : '');
+    // On a reading an icon takes the place of the label: same height, same colour. A key keeps its large icon.
+    const body = (icon && key ? `<div class="tx">${icon}</div>` : '')
+      + (!key && icon ? `<div class="lab ico">${icon}${label ? esc(label) : ''}</div>` : label ? `<div class="lab">${esc(label)}</div>` : '') + (text !== '' ? `<div class="tx ${c.size === 'hero' ? 'hero' : c.size === 'large' ? 'large' : ''}">${esc(text)}</div>` : '');
     this.shadowRoot.innerHTML = `${this._style()}<${key ? 'button' : 'div'} class="p ${key ? 'key' : ''} ${c.size === 'hero' ? 'big' : ''} ${c.size === 'large' ? 'large' : ''} ${al} ${warn ? 'warn' : ''} ${sel ? 'sel' : ''}">${led ? `<div class="led c-${led}"></div>` : ''}${body}</${key ? 'button' : 'div'}>`;
     const el = this.shadowRoot.querySelector('.p');
     if (key || c.tap_action || c.entity) { el.style.cursor = 'pointer'; this._bind(el); }
