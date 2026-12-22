@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.10.1';
+const VERSION = '0.11.0';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -61,7 +61,7 @@ const CSS = `
 .pn{background:var(--k-panel);padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
 .pn.bare{background:transparent;padding:0}.pn .ttl{height:56px;flex:none}
 .pn .body{flex:1;align-content:start;display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:8px}
-.pn .c{min-width:0;display:grid}.pn .c>*{display:block;min-width:0;min-height:0}
+.pn .c{min-width:0;display:grid}.pn .c>*{display:block;min-width:0;min-height:0}.pn .c>hui-card>*{display:block;height:100%}
 .pn .none{min-height:56px;display:flex;align-items:center;justify-content:center}
 .ls{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:2px 8px;font-family:var(--primary-font-family,Futura,Jost,sans-serif);color:var(--k-ink)}
 .li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding:0 16px;font-size:calc(18px*var(--s));text-align:left;background:transparent;border:0;font-family:inherit;color:inherit;width:100%}
@@ -102,12 +102,14 @@ const since = e => { if (!e) return ''; if (e.state === 'on') return 'now'; cons
 
 const LABELS = { entity: 'Entity', attribute: 'Attribute (empty = state)', label: 'Label (small, above)', text: 'Text (empty = entity state)', map: 'Rename states', unit: 'Unit', decimals: 'Decimals',
   size: 'Text size', align: 'Alignment', variant: 'Shape', led: 'LED colour', colour: 'Colour per state', position: 'Label position', warn_when: 'Warning (red fill) when state is', selected_when: 'Selected (outline) when state is',
-  icon: 'Icon', tap_action: 'Tap action', labels: 'Rename options', min: 'Minimum', max: 'Maximum', target: 'Target entity', orientation: 'Orientation', state_entity: 'State entity (LED, warning, outline)', since: 'Show time since last change', warn_text: 'Text while warning', kind: 'Kind', index: 'Position (0 = first)', players: 'Players', script: 'Script' };
+  icon: 'Icon', tap_action: 'Tap action', labels: 'Rename options', min: 'Minimum', max: 'Maximum', target: 'Target entity', orientation: 'Orientation', state_entity: 'State entity (LED, warning, outline)', since: 'Show time since last change', warn_text: 'Text while warning', kind: 'Kind', visibility: 'Visibility', index: 'Position (0 = first)', players: 'Players', script: 'Script' };
 const HELP = { map: 'on=Open, off=Closed', led: 'One colour for on, home, playing and armed, or per state: open=orange, day=blue. Numbers: <20=orange',
   warn_when: 'Comma list, e.g. unavailable, triggered', labels: 'Day=Morning, Night=Late', selected_when: 'Comma list, e.g. on. Numbers: >20 or <10', state_entity: 'Empty = the entity above. Use another entity to drive LED and warning', players: 'Comma list of media players that mark the tile as playing', script: 'Optional. A script that runs with media_id and media_type. Empty = play straight on a Music Assistant player' };
 // Every card also gets its width inside a Mies panel (columns of 12), stored in its own grid_options.
 const WIDTH = { type: 'grid', name: 'grid_options', schema: [{ name: 'columns', mies_width: true, selector: { number: { min: 1, max: 12, mode: 'box' } } }] };
-const form = (schema, help = {}, labels = {}) => ({ schema: [...schema, WIDTH], computeLabel: s => s.mies_width ? 'Width in a panel (columns of 12)' : labels[s.name] || LABELS[s.name] || s.name, computeHelper: s => s.mies_width ? 'Empty = the size the card asks for' : help[s.name] ?? HELP[s.name] });
+// Visibility conditions, folded, under the last block. It shows only for a card inside a Mies panel: a card on a section already has Home Assistant's own Visibility tab.
+const VISIBILITY = { type: 'mies_visibility', name: 'visibility' };
+const form = (schema, help = {}, labels = {}) => ({ schema: [...schema, VISIBILITY, WIDTH], computeLabel: s => s.mies_width ? 'Width in a panel (columns of 12)' : labels[s.name] || LABELS[s.name] || s.name, computeHelper: s => s.mies_width ? 'Empty = the size the card asks for' : help[s.name] ?? HELP[s.name] });
 const T = n => ({ name: n, selector: { text: {} } });
 const E = n => ({ name: n, selector: { entity: {} } });
 const ATTR = { name: 'attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } };   // dropdown of the chosen entity's attributes
@@ -540,6 +542,35 @@ const stackEditorEl = async () => {
   }
   return customElements.get('hui-stack-card-editor') ? document.createElement('hui-stack-card-editor') : null;
 };
+// Home Assistant's own condition editor. It is only loaded together with a card editor that uses it, so ask for the conditional card's.
+const conditionsEditor = async () => {
+  if (customElements.get('ha-card-conditions-editor')) return true;
+  try {
+    const hp = window.loadCardHelpers && await window.loadCardHelpers(); if (hp) hp.createCardElement({ type: 'conditional', conditions: [], card: { type: 'vertical-stack', cards: [] } });
+    const cls = customElements.get('hui-conditional-card'); if (cls && cls.getConfigElement) await cls.getConfigElement();
+  } catch (e) { console.warn('mies-panel: condition editor', e); }
+  return !!customElements.get('ha-card-conditions-editor');
+};
+const inPanelEditor = el => { for (let n = el; n; n = n.parentNode || n.host) if (n.localName === 'mies-panel-editor') return true; return false; };
+// The "Visibility" block of a card's form. ha-form builds it for the schema type mies_visibility.
+class MiesVisibilityField extends HTMLElement {
+  set hass(h) { this._hass = h; if (this._ed) this._ed.hass = h; }
+  set data(v) { this._d = Array.isArray(v) ? v : []; if (this._ed) this._ed.conditions = this._d; }
+  set label(v) { this._label = v; if (this._x) this._x.header = v; }
+  connectedCallback() { this._build(); }
+  async _build() {
+    const show = inPanelEditor(this); this.style.display = show ? 'block' : 'none';
+    if (!show || this._x) return;
+    const x = this._x = document.createElement('ha-expansion-panel'); x.outlined = true; x.header = this._label || 'Visibility';
+    const body = document.createElement('div'); body.style.padding = '4px 0 12px'; body.textContent = 'Loading\u2026'; x.appendChild(body); this.appendChild(x);
+    if (!await conditionsEditor()) { body.textContent = "Home Assistant's condition editor did not load. Reload the page, or use the code editor."; return; }
+    const ed = this._ed = document.createElement('ha-card-conditions-editor'); ed.hass = this._hass; ed.conditions = this._d || [];
+    ed.addEventListener('value-changed', ev => { ev.stopPropagation(); this.data = ev.detail.value; this.dispatchEvent(new CustomEvent('value-changed', { detail: { value: this._d.length ? this._d : undefined }, bubbles: true, composed: true })); });
+    const hint = document.createElement('p'); hint.textContent = 'The card shows when all conditions are met. No conditions: always shown.'; hint.style.cssText = 'margin:0 0 4px;color:var(--secondary-text-color)';
+    body.textContent = ''; body.append(hint, ed);
+  }
+}
+if (!customElements.get('ha-form-mies_visibility')) customElements.define('ha-form-mies_visibility', MiesVisibilityField);
 const cardName = (c, i) => String(c.label || c.text || c.entity || (c.type || 'card').replace('custom:mies-', '')) ;
 class MiesPanelEditor extends HTMLElement {
   setConfig(c) { this._c = { ...c }; this._push(); }
@@ -563,43 +594,48 @@ class MiesPanelEditor extends HTMLElement {
   }
 }
 
-// Visibility conditions of a card inside a panel (the panel builds its cards itself, so Home Assistant does not apply them): state, numeric_state, user, screen, and, or, not.
-const condOk = (h, cd) => {
-  if (!cd || typeof cd !== 'object') return true;
-  const many = x => (Array.isArray(x) ? x : [x]).map(String), sub = a => (Array.isArray(a) ? a : []);
-  switch (cd.condition) {
-    case 'state': { const st = String(sv(h, cd.entity)); if (cd.state !== undefined) return many(cd.state).includes(st); if (cd.state_not !== undefined) return !many(cd.state_not).includes(st); return true; }
-    case 'numeric_state': { const n = parseFloat(sv(h, cd.entity)), val = x => isNaN(+x) ? parseFloat(sv(h, x)) : +x; return !isNaN(n) && (cd.above === undefined || n > val(cd.above)) && (cd.below === undefined || n < val(cd.below)); }
-    case 'user': return !Array.isArray(cd.users) || cd.users.includes(h && h.user && h.user.id);
-    case 'screen': return !cd.media_query || window.matchMedia(cd.media_query).matches;
-    case 'and': return sub(cd.conditions).every(x => condOk(h, x));
-    case 'or': return sub(cd.conditions).some(x => condOk(h, x));
-    case 'not': return !sub(cd.conditions).some(x => condOk(h, x));
-    default: return true;
-  }
-};
+// A panel builds its cards inside Home Assistant's own card wrapper (hui-card), as stacks do. The wrapper applies each card's visibility conditions, with every condition type the editor offers.
 class MiesPanel extends MiesBase {
   static getStubConfig() { return { cards: [] }; }
   static async getConfigElement() { return document.createElement('mies-panel-editor'); }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 4, min_rows: 2 }; }
   getCardSize() { return 2; }
+  constructor() { super(); this.connectedWhileHidden = true; }   // stay attached while hidden, so conditions keep being watched and the panel can come back
   setConfig(c) { this._c = { ...c, cards: Array.isArray(c.cards) ? c.cards : [] }; this._build(); }
-  _vis() { return ((this._c && this._c.cards) || []).map(cfg => (Array.isArray(cfg.visibility) ? cfg.visibility : []).every(x => condOk(this._h, x))); }
-  set hass(h) { this._h = h; if (this._shown && this._vis().join() !== this._shown) { this._build(); return; } (this._kids || []).forEach(k => { k.hass = h; }); }
+  set preview(v) { this._preview = v; this._layout(); }
+  get preview() { return this._preview; }
+  set hass(h) { this._h = h; (this._cells || []).forEach(w => { w._card.hass = h; }); this._layout(); }
   // Children sit on the same 56 px / 8 px lattice as a section, counted in this panel's columns. Columns: the child's own grid_options, else the size the child asks for. Rows: the size the child asks for, else its grid_options.
   async _build() {
     const c = this._c, token = this._tok = {}; if (!c) return;
-    const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; if (token !== this._tok) return;
+    const helpers = !customElements.get('hui-card') && window.loadCardHelpers ? await window.loadCardHelpers() : null; if (token !== this._tok) return;
+    this._cells = c.cards.map(cfg => {
+      let el;
+      try {
+        if (customElements.get('hui-card')) { el = document.createElement('hui-card'); if (this._h) el.hass = this._h; el.preview = false; el.config = cfg; el.load(); }
+        else { el = helpers.createCardElement(cfg); if (this._h) el.hass = this._h; }
+      } catch (e) { el = document.createElement('div'); el.className = 'lab'; el.textContent = 'Card unavailable'; }
+      const w = document.createElement('div'); w.className = 'c'; w._card = el; w._cfg = cfg; w.appendChild(el);
+      // A card inside changed its visibility: lay the panel out again.
+      el.addEventListener('card-visibility-changed', ev => { ev.stopPropagation(); this._layout(); });
+      el.addEventListener('card-updated', ev => { ev.stopPropagation(); this._shown = null; this._layout(); });
+      return w;
+    });
+    this.shadowRoot.innerHTML = this._style() + `<div class="pn ${c.transparent ? 'bare' : ''}"><div class="body"><div class="none lab" style="grid-column:1/-1"></div></div></div>`;
+    const body = this.shadowRoot.querySelector('.body'); this._cells.forEach(w => body.appendChild(w));
+    this._shown = null; this._layout();
+  }
+  _layout() {
+    const c = this._c, body = this.shadowRoot.querySelector('.body'); if (!c || !body || !this._cells) return;
+    const vis = this._cells.map(w => !w._card.hidden), sig = vis.join() + !!this._preview;
+    if (sig === this._shown) return; this._shown = sig;
     const n = Math.max(1, Math.min(48, +(c.grid_options && c.grid_options.columns) || 12));
-    this._kids = [];
-    const vis = this._vis(); this._shown = vis.join();
-    const cells = (c.cards || []).filter((_, i) => vis[i]).map((cfg, i) => {
-      let el; try { el = helpers ? helpers.createCardElement(cfg) : null; } catch (e) { el = null; }
-      if (!el) { el = document.createElement('div'); el.className = 'lab'; el.textContent = 'Card unavailable'; }
-      if (this._h) el.hass = this._h; this._kids.push(el);
-      const g = { ...((el.getGridOptions && el.getGridOptions()) || {}), ...(cfg.grid_options || {}) };
-      const cols = Math.max(1, Math.min(n, typeof g.columns === 'number' ? g.columns : n)), fill = !!el.fillRows || g.rows === 'fill', rows = typeof g.rows === 'number' && !el.fillRows ? Math.max(1, g.rows) : 1;
-      const w = document.createElement('div'); w.className = 'c'; w.style.cssText = `grid-column:span ${cols};grid-row:span ${rows}`; w.appendChild(el); w._it = { cols, rows, fill }; return w;
+    const cells = this._cells.filter((w, i) => { w.style.display = vis[i] ? '' : 'none'; return vis[i]; });
+    cells.forEach(w => {
+      const el = w._card, inner = el._element || el;
+      const g = el.localName === 'hui-card' ? el.getGridOptions() : { ...((el.getGridOptions && el.getGridOptions()) || {}), ...(w._cfg.grid_options || {}) };
+      const cols = Math.max(1, Math.min(n, typeof g.columns === 'number' ? g.columns : n)), fill = !!inner.fillRows || g.rows === 'fill', rows = typeof g.rows === 'number' && !inner.fillRows ? Math.max(1, g.rows) : 1;
+      w.style.gridColumn = `span ${cols}`; w.style.gridRow = `span ${rows}`; w._it = { cols, rows, fill };
     });
     // A card that fills (a vertical scale) spans every row of the panel below the cards that come before it: count the rows the other cards take, the way the grid places them.
     let gridRows = '';
@@ -620,8 +656,12 @@ class MiesPanel extends MiesBase {
       if (!below) { gridRows = `repeat(${r0 + nf},minmax(56px,auto)) minmax(0,1fr)`; fills.forEach(w => { w.style.gridRow = `${r0 + 1} / -1`; }); }
       else fills.forEach(w => { w.style.gridRow = `${r0 + 1} / span ${nf}`; });
     }
-    this.shadowRoot.innerHTML = this._style() + `<div class="pn ${c.transparent ? 'bare' : ''}"><div class="body" style="--n:${n}${gridRows ? ";grid-template-rows:" + gridRows : ""}">${cells.length ? '' : '<div class="none lab" style="grid-column:1/-1">No cards</div>'}</div></div>`;
-    const body = this.shadowRoot.querySelector('.body'); cells.forEach(w => body.appendChild(w));
+    body.style.setProperty('--n', n); body.style.gridTemplateRows = gridRows;
+    const none = body.querySelector(':scope > .none');
+    none.style.display = cells.length ? 'none' : ''; none.textContent = c.cards.length ? 'All cards hidden by their visibility' : 'No cards';
+    // Nothing to show: the whole panel steps aside, with no gap. Never while editing, so it stays reachable.
+    const hide = c.cards.length > 0 && !cells.length && !this._preview;
+    if (hide !== this.hidden) { this.hidden = hide; this.style.display = hide ? 'none' : ''; this.dispatchEvent(new CustomEvent('card-visibility-changed', { detail: { value: !hide }, bubbles: true, composed: true })); }
   }
 }
 
