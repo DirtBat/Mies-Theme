@@ -13,7 +13,7 @@
  * Colours, type scale and spacing come from the Mies theme (CSS variables).
  * Every option has a field in the visual card editor. No templates, no build step. */
 
-const VERSION = '0.11.1';
+const VERSION = '0.11.2';
 // Attributes that HA stores as a raw range; the card shows them as a percentage.
 const ATTR_PCT = { brightness: 255, volume_level: 1 };
 const LED_NAMES = ['green', 'blue', 'orange', 'red'];
@@ -297,9 +297,9 @@ class MiesScale extends MiesBase {
       { type: 'expandable', name: '', title: 'Setpoint (triangle)', schema: [E('setpoint'), AT('setpoint'), NUM('setpoint_value')] },
       { type: 'expandable', name: '', title: 'Reference (thick line starts here)', schema: [E('reference'), AT('reference'), NUM('reference_value')] },
       { type: 'grid', name: '', schema: [NUM('min'), NUM('max'), NUM('step')] },
-      { name: 'all_labels', selector: { boolean: {} } }, { name: 'interactive', selector: { boolean: {} } }, SEL('orientation', OPT(['vertical', 'horizontal']))],
-    { step: 'Ticks at min, max and every step. Empty = ends only', setpoint_value: 'Used when no entity is set', reference_value: 'Used when no entity is set', all_labels: 'Off labels only min and max', interactive: 'Touch or drag the scale to set it. Writes the Setpoint entity, or else the Value entity: number, input number, light brightness, player volume, climate, cover, fan' },
-    { entity: 'Value entity', attribute: 'Value attribute (empty = state)', setpoint: 'Entity', setpoint_attribute: 'Attribute (empty = state)', setpoint_value: 'Fixed value', reference: 'Entity', reference_attribute: 'Attribute (empty = state)', reference_value: 'Fixed value', step: 'Step', all_labels: 'Label every step', interactive: 'Interactive (touch or drag to set)' });
+      { name: 'all_labels', selector: { boolean: {} } }, { name: 'interactive', selector: { boolean: {} } }, SEL('orientation', OPT(['vertical', 'horizontal'])), { name: 'reverse', selector: { boolean: {} } }],
+    { reverse: 'Max at the bottom (left when horizontal), min at the top (right when horizontal). Touch and drag follow', step: 'Ticks at min, max and every step. Empty = ends only', setpoint_value: 'Used when no entity is set', reference_value: 'Used when no entity is set', all_labels: 'Off labels only min and max', interactive: 'Touch or drag the scale to set it. Writes the Setpoint entity, or else the Value entity: number, input number, light brightness, player volume, climate, cover, fan' },
+    { entity: 'Value entity', attribute: 'Value attribute (empty = state)', setpoint: 'Entity', setpoint_attribute: 'Attribute (empty = state)', setpoint_value: 'Fixed value', reference: 'Entity', reference_attribute: 'Attribute (empty = state)', reference_value: 'Fixed value', step: 'Step', all_labels: 'Label every step', reverse: 'Reverse the scale', interactive: 'Interactive (touch or drag to set)' });
   }
   _ids() { const c = this._c || {}; return [c.entity, c.state_entity, c.setpoint, c.reference]; }
   // What an interactive scale writes: the Setpoint entity if there is one, else the Value entity.
@@ -318,9 +318,9 @@ class MiesScale extends MiesBase {
   _wire(vert, min, max, span, step, at) {
     const sc = this.shadowRoot.querySelector('.sc.i'); if (!sc) return;
     const lb = vert && this._c.label ? 28 : 0, PP = f => vert ? `calc(6px + ${lb}px + (100% - 12px - ${lb}px)*${f})` : `calc(16px + (100% - 32px)*${f})`;
-    const mk = sc.querySelector(this._c.setpoint ? 'em' : 'b'), nm = sc.querySelector('.n'), base = nm ? nm.textContent : '';
-    const val = ev => { const r = sc.getBoundingClientRect(), p = vert ? (r.bottom - lb - 6 - ev.clientY) / (r.height - 12 - lb) : (ev.clientX - r.left - 16) / (r.width - 32); let x = min + Math.max(0, Math.min(1, p)) * span; const st = step > 0 ? step : span / 100; x = min + Math.round((x - min) / st) * st; return Math.round(Math.min(max, Math.max(min, x)) * 1e6) / 1e6; };
-    const show = x => { const f = (x - min) / span; mk.style[vert ? 'bottom' : 'left'] = PP(f); if (nm) nm.textContent = `${base}  ${this._fmt(x)}`; };
+    const rv = !!this._c.reverse, mk = sc.querySelector(this._c.setpoint ? 'em' : 'b'), nm = sc.querySelector('.n'), base = nm ? nm.textContent : '';
+    const val = ev => { const r = sc.getBoundingClientRect(), p = vert ? (r.bottom - lb - 6 - ev.clientY) / (r.height - 12 - lb) : (ev.clientX - r.left - 16) / (r.width - 32); let x = min + Math.max(0, Math.min(1, rv ? 1 - p : p)) * span; const st = step > 0 ? step : span / 100; x = min + Math.round((x - min) / st) * st; return Math.round(Math.min(max, Math.max(min, x)) * 1e6) / 1e6; };
+    const show = x => { const f = rv ? 1 - (x - min) / span : (x - min) / span; mk.style[vert ? 'bottom' : 'left'] = PP(f); if (nm) nm.textContent = `${base}  ${this._fmt(x)}`; };
     sc.onpointerdown = ev => { this._drag = true; sc.setPointerCapture(ev.pointerId); this._x = val(ev); show(this._x); };
     sc.onpointermove = ev => { if (this._drag) { this._x = val(ev); show(this._x); } };
     sc.onpointerup = sc.onpointercancel = ev => { if (!this._drag) return; this._drag = false; this._sig = null; if (ev.type === 'pointerup') this._write(this._x); else { this._render(); } };
@@ -332,7 +332,7 @@ class MiesScale extends MiesBase {
   _render() {
     const c = this._c, h = this._h; if (!c || this._drag) return;
     const min = +(c.min ?? 0), max = +(c.max ?? 100), span = max - min || 1, vert = c.orientation !== 'horizontal';
-    const pos = x => x === null ? null : Math.max(0, Math.min(1, (x - min) / span));
+    const rv = !!c.reverse, pos = x => x === null ? null : (f => rv ? 1 - f : f)(Math.max(0, Math.min(1, (x - min) / span)));   // place along the drawn axis: reversed puts max where min would be
     const ia = !!c.interactive; let v = pos(this._n(c.entity, c.attribute)), sp = pos(this._n(c.setpoint, c.setpoint_attribute, c.setpoint_value));
     if (ia) { if (c.setpoint) { if (sp === null) sp = 0; } else if (v === null) v = 0; }
     const rf = pos(this._n(c.reference, c.reference_attribute, c.reference_value));
@@ -342,8 +342,8 @@ class MiesScale extends MiesBase {
     const fmt = x => { const r = Math.round(x * 1e6) / 1e6, t = Math.abs(r).toLocaleString(h && h.locale && h.locale.language, { minimumFractionDigits: dec, maximumFractionDigits: dec }); return min < 0 && r !== 0 ? (r > 0 ? '+' : '\u2212') + t : (r === 0 ? '0' : t); };
     this._fmt = fmt;
     const last = ticks.length - 1;
-    const tk = ticks.map(p => `<u style="${at(p)}"></u>`).join('');
-    const tx = ticks.map((p, i) => (c.all_labels || i === 0 || i === last) ? `<span class="t ${!vert && i === 0 ? 'lo' : !vert && i === last ? 'hi' : ''}" style="${vert ? `bottom:${P(p)}` : `left:${i === 0 ? '16px' : i === last ? 'calc(100% - 16px)' : P(p)}`}">${esc(fmt(min + p * span))}</span>` : '').join('');
+    const tk = ticks.map(p => `<u style="${at(rv ? 1 - p : p)}"></u>`).join('');
+    const tx = ticks.map((p, i) => { const d = rv ? 1 - p : p, e0 = d === 0, e1 = d === 1; return (c.all_labels || i === 0 || i === last) ? `<span class="t ${!vert && e0 ? 'lo' : !vert && e1 ? 'hi' : ''}" style="${vert ? `bottom:${P(d)}` : `left:${e0 ? '16px' : e1 ? 'calc(100% - 16px)' : P(d)}`}">${esc(fmt(min + p * span))}</span>` : ''; }).join('');
     const line = rf !== null && v !== null ? (() => { const lo = Math.min(rf, v), hi = Math.max(rf, v); return vert ? `<s style="bottom:${P(lo)};height:calc((100% - 12px - ${lb}px)*${hi - lo})"></s>` : `<s style="left:${P(lo)};width:calc((100% - 32px)*${hi - lo})"></s>`; })() : '';
     this.shadowRoot.innerHTML = `${this._style()}<div class="sc ${vert ? 'v' : 'h'} ${ia ? 'i' : ''}" style="--lb:${lb}px"><i></i>${tk}${line}${v === null ? '' : `<b style="${at(v)}"></b>`}${sp === null ? '' : `<em style="${at(sp)}"></em>`}${tx}${c.label ? `<span class="n">${esc(c.label)}</span>` : ''}</div>`;
     if (ia) this._wire(vert, min, max, span, step);

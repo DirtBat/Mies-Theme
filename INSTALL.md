@@ -101,6 +101,10 @@ The alarm keypad (drawn in `components/Alarm`; each digit is a key, but code ent
 
 - `mies-reading`: an icon now sits in the label slot, with the label's height and colour, so readings with an icon line up with readings that have a label. A `mies-key` keeps its large icon.
 
+## v0.11.2
+
+- `mies-scale`: new option `reverse`. Max sits where min was (10 to 0 instead of 0 to 10, top to bottom when vertical, right to left when horizontal). Markers, the thick reference line and touch/drag all follow, and the value written is unchanged.
+
 ## v0.10.1
 
 - `mies-shelf`: reloads its favourites at most once a minute (and when the tab becomes visible again), so new favourites appear without reloading the page. The tiles stay on screen while it reloads.
